@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="224" height="62" viewBox="0 0 224 62">
+ <rect x=".5" y=".5" width="223" height="61" rx="14" fill="#08695e" stroke="#72c4ff" stroke-opacity=".55"/>
+ <path d="M32 18v18m-8-8 8 8 8-8M20 37v5h24v-5" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+ <g font-family="Arial, sans-serif" fill="white">
+  <text x="61" y="28" font-size="18" font-weight="bold">Windows</text>
+  <text x="61" y="46" font-size="12" fill="#d3efff">Preview  ·  x64  ·  EXE</text>
+ </g>
+</svg>

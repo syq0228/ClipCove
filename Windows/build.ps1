@@ -7,5 +7,5 @@ $test = Start-Process -FilePath ".\$app" -ArgumentList '--self-test' -PassThru
 if (!$test.WaitForExit(30000)) { $test.Kill(); throw 'Self-test timeout' }
 if ($test.ExitCode -ne 0) { if (Test-Path test-error.txt) { Get-Content test-error.txt }; throw "Self-test failed ($($test.ExitCode))" }
 $hash = (Get-FileHash $app -Algorithm SHA256).Hash.ToLowerInvariant()
-"$hash  $app" | Set-Content SHA256SUMS-Windows.txt -Encoding ascii
+"$hash  $app" | Set-Content SHA256SUMS-Windows.txt -Encoding ascii -NoNewline
 Write-Host "Self-test passed. SHA256 $hash"
