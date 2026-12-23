@@ -1,0 +1,55 @@
+<p align="center"><img src="Assets/ClipCove.png" width="112" alt="ClipCove"></p>
+
+# ClipCove
+
+[简体中文](README.md) · English
+
+ClipCove keeps a searchable clipboard history in the macOS menu bar. Press **Option-V** to find text, screenshots or files you copied earlier. Press Return to put a selection back on the clipboard. The app interface is in Simplified Chinese.
+
+**1.0.0** · Apple silicon · macOS 14 or later · MIT
+
+## Install
+
+1. Download `ClipCove-arm64.dmg` from **Releases**, or find it in the handoff archive under `Release/`.
+2. Open the disk image, drag ClipCove to Applications and launch it from there.
+3. Allow clipboard access if prompted. Click the clipboard icon in the menu bar to open the panel.
+
+The provided build is ad hoc signed and has no Apple notarization. macOS may block it on another Mac. You can review the source and build locally. Quit any running copy of CopyClip first to free the shortcut. ClipCove uses separate preferences and storage and does not import older history.
+
+## Controls
+
+| Action | Default shortcut |
+| --- | --- |
+| Show or hide the panel | Option-V |
+| Search | Type text or a filename |
+| Move through results | Up / Down |
+| Copy a result | Return or click |
+| Paste in the previous window | Command-V |
+| Toggle a pin | Control-Return or the pin button |
+| Delete the selection | Command-Backspace, or Backspace with an empty search |
+| Clear search, then hide the panel | Escape |
+
+Open the gear menu to pause recording, change the shortcut or theme, or launch at login. Optional automatic paste is off by default. It requires Accessibility permission and may be ignored by some apps.
+
+## Data and privacy
+
+- **Text and images.** Plain text, HTML with a text fallback and common image formats are supported. Directly copied images take precedence over text and are stored as static PNGs. Combined text and HTML are limited to 4 MB. Stored PNGs are limited to 32 MB and 40 megapixels.
+- **Finder items.** Only local paths are stored for files and folders. Previews read the originals on demand. Groups show up to four previews. Unsupported formats use file icons. Moving, renaming or deleting the originals can break a saved selection.
+- **Retention.** The limit defaults to 100 entries including pins. Choose 1–10,000 in the gear menu, above the current pin count. Duplicates are merged. The oldest unpinned items expire first. Reducing the limit prompts for confirmation before deleting entries. Clearing history keeps pins.
+- **Storage.** History is an unencrypted SQLite database at `~/Library/Application Support/ClipCove/history.db`. The app has no upload or sync feature. Thumbnails are cached in memory and macOS Quick Look may maintain its own cache. Some concealed and transient items are skipped. Pause recording before copying sensitive information since secrets are not always marked. Polling every 0.45 seconds may miss rapid changes.
+
+## Build and test
+
+Use an Apple silicon Mac with Apple Command Line Tools or Xcode. The project uses Objective-C++, C++20, AppKit, ImageIO, Quick Look and system SQLite. No third-party packages are required. Run this command from the repository root.
+
+```sh
+bash build.sh --test
+```
+
+The script builds in a temporary directory and uses a private pasteboard and temporary database for tests. Run it in a graphical login session. The output is `build/ClipCove-arm64.dmg`. To skip tests, use `bash build.sh`.
+
+To uninstall, disable launch at login, quit ClipCove and move the app to the Trash. Remove the data directory above only if you also want to discard your history.
+
+## Credits and license
+
+ClipCove is an unofficial macOS port of [Walkercito/CopyClip](https://github.com/Walkercito/CopyClip/tree/7e60af586e96b6475036b6f666ca76d1ac4e7e73). It adapts the original history service, content hashing and data models with a native macOS interface, platform integration and a new icon. Distributed under the [MIT License](LICENSE). Keep the original copyright and license notice when redistributing.
