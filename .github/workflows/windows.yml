@@ -1,0 +1,22 @@
+name: Windows preview
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and test
+        shell: powershell
+        run: ./Windows/build.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ClipCove-Windows
+          path: |
+            Windows/ClipCove-Windows-x64.exe
+            Windows/SHA256SUMS-Windows.txt
+          if-no-files-found: error
