@@ -1,6 +1,11 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")"
+arch="${ARCH:-$(uname -m)}"
+case "$arch" in
+  arm64|x86_64) ;;
+  *) echo "Unsupported architecture: $arch" >&2; exit 1 ;;
+esac
 mkdir -p build
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -23,7 +28,7 @@ cp Info.plist "$d/"
 if [[ -z "${SDKROOT:-}" && "$(xcode-select -p)" == /Library/Developer/CommandLineTools && -d /Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk ]]; then
   export SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk
 fi
-xcrun clang++ -arch arm64 -mmacosx-version-min=14.0 -std=c++20 -O2 -fobjc-arc -Isrc main.mm src/core/*.cpp \
+xcrun clang++ -arch "$arch" -mmacosx-version-min=14.0 -std=c++20 -O2 -fobjc-arc -Isrc main.mm src/core/*.cpp \
   -framework Cocoa -framework ImageIO -framework QuickLookThumbnailing -framework Carbon \
   -framework ServiceManagement -lsqlite3 -o "$d/MacOS/ClipCove"
 codesign --force --sign - "$app"
@@ -32,5 +37,5 @@ if [[ "${1:-}" == --test ]]; then
   (cd "$tmp" && "$app/Contents/MacOS/ClipCove" --self-test)
 fi
 ln -s /Applications "$stage/Applications"
-hdiutil create -quiet -volname ClipCove -srcfolder "$stage" -format UDZO -ov build/ClipCove-arm64.dmg
-echo "Created build/ClipCove-arm64.dmg"
+hdiutil create -quiet -volname ClipCove -srcfolder "$stage" -format UDZO -ov "build/ClipCove-${arch}.dmg"
+echo "Created build/ClipCove-${arch}.dmg"

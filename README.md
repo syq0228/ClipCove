@@ -6,11 +6,11 @@
 
 ClipCove 是一款常驻 macOS 菜单栏的剪贴板历史工具。按 **⌥ V** 搜索之前复制的文字、截图和文件，按回车取回选中的内容。界面使用简体中文。
 
-**1.0.0** · Apple 芯片 · macOS 14 或更高版本 · MIT
+**1.0.0** · Apple 芯片及 Intel · macOS 14 或更高版本 · MIT
 
 ## 安装
 
-1. 从仓库的 **Releases** 下载 `ClipCove-arm64.dmg`。如果收到的是完整交付包，安装包在 `Release/` 目录中。
+1. 打开[下载与安装指南](https://github.com/syq0228/ClipCove/releases/tag/v1.0.0)。Apple 芯片选 arm64，Intel 选 x86_64（仅通过 Rosetta 自测）。
 2. 打开磁盘映像，将 ClipCove 拖到「应用程序」，再从「应用程序」打开。
 3. 当系统询问是否允许读取剪贴板时，允许后才能记录新内容。可点击菜单栏的剪贴板图标打开面板。
 
@@ -40,13 +40,13 @@ ClipCove 是一款常驻 macOS 菜单栏的剪贴板历史工具。按 **⌥ V**
 
 ## 从源码构建
 
-在 Apple 芯片 Mac 上安装 Apple Command Line Tools 或 Xcode。项目使用 Objective-C++、C++20、AppKit、ImageIO、Quick Look 和系统 SQLite，无需下载第三方库。在仓库根目录运行以下命令。
+在 Apple 芯片或 Intel Mac 上安装 Apple Command Line Tools 或 Xcode。项目使用 Objective-C++、C++20、AppKit、ImageIO、Quick Look 和系统 SQLite，无需下载第三方库。在仓库根目录运行以下命令。
 
 ```sh
 bash build.sh --test
 ```
 
-脚本使用临时目录，在独立剪贴板和临时数据库上运行自测，输出 `build/ClipCove-arm64.dmg`。自测需要图形登录会话。只打包可以运行 `bash build.sh`。如需移除，先关闭登录启动并退出应用，再将应用移至废纸篓。只有在确定要丢弃记录时才删除上面的数据目录。
+脚本使用临时目录，在独立剪贴板和临时数据库上运行自测，默认按当前终端架构输出 `build/ClipCove-arm64.dmg` 或 `build/ClipCove-x86_64.dmg`。自测需要图形登录会话。只打包可以运行 `bash build.sh`。如需移除，先关闭登录启动并退出应用，再将应用移至废纸篓。只有在确定要丢弃记录时才删除上面的数据目录。
 
 ## 来源和许可
 

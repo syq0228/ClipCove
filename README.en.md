@@ -6,11 +6,11 @@
 
 ClipCove keeps a searchable clipboard history in the macOS menu bar. Press **Option-V** to find text, screenshots or files you copied earlier. Press Return to put a selection back on the clipboard. The app interface is in Simplified Chinese.
 
-**1.0.0** · Apple silicon · macOS 14 or later · MIT
+**1.0.0** · Apple silicon & Intel · macOS 14 or later · MIT
 
 ## Install
 
-1. Download `ClipCove-arm64.dmg` from **Releases**, or find it in the handoff archive under `Release/`.
+1. Open the [download page](https://github.com/syq0228/ClipCove/releases/tag/v1.0.0). Choose arm64 for Apple silicon or x86_64 for Intel (tested under Rosetta only).
 2. Open the disk image, drag ClipCove to Applications and launch it from there.
 3. Allow clipboard access if prompted. Click the clipboard icon in the menu bar to open the panel.
 
@@ -40,13 +40,13 @@ Open the gear menu to pause recording, change the shortcut or theme, or launch a
 
 ## Build and test
 
-Use an Apple silicon Mac with Apple Command Line Tools or Xcode. The project uses Objective-C++, C++20, AppKit, ImageIO, Quick Look and system SQLite. No third-party packages are required. Run this command from the repository root.
+Use an Apple silicon or Intel Mac with Apple Command Line Tools or Xcode. The project uses Objective-C++, C++20, AppKit, ImageIO, Quick Look and system SQLite. No third-party packages are required. Run this command from the repository root.
 
 ```sh
 bash build.sh --test
 ```
 
-The script builds in a temporary directory and uses a private pasteboard and temporary database for tests. Run it in a graphical login session. The output is `build/ClipCove-arm64.dmg`. To skip tests, use `bash build.sh`.
+The script builds in a temporary directory and uses a private pasteboard and temporary database for tests. Run it in a graphical login session. The shell architecture determines the output, either `build/ClipCove-arm64.dmg` or `build/ClipCove-x86_64.dmg`. To skip tests, use `bash build.sh`.
 
 To uninstall, disable launch at login, quit ClipCove and move the app to the Trash. Remove the data directory above only if you also want to discard your history.
 
