@@ -4,8 +4,8 @@
 <p align="center"><a href="README.md">简体中文</a> · English　·　macOS 14+　·　MIT</p>
 
 <p align="center">
-  <a href="https://github.com/syq0228/ClipCove/releases/download/v1.0.1/ClipCove-arm64.dmg"><img src="Assets/README/arm64.svg" width="224" alt="Download Apple Silicon · arm64 DMG"></a>
-  <a href="https://github.com/syq0228/ClipCove/releases/download/v1.0.1/ClipCove-x86_64.dmg"><img src="Assets/README/x86_64.svg" width="224" alt="Download Intel Mac · x86_64 DMG"></a>
+  <a href="https://github.com/syq0228/ClipCove/releases/download/v1.0.1/ClipCove-arm64.dmg"><img src="Assets/README/arm64.svg" width="154" alt="Download Apple Silicon · arm64 DMG"></a>
+  <a href="https://github.com/syq0228/ClipCove/releases/download/v1.0.1/ClipCove-x86_64.dmg"><img src="Assets/README/x86_64.svg" width="154" alt="Download Intel Mac · x86_64 DMG"></a>
 </p>
 <p align="center">
   <a href="https://github.com/syq0228/ClipCove/releases/tag/v1.0.1">Install guide and checksums</a>　·　<a href="https://github.com/syq0228/ClipCove/releases/tag/v1.0.0">Previous release v1.0.0</a>　·　<a href="https://github.com/syq0228/ClipCove/releases">All releases</a>
