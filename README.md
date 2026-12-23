@@ -1,4 +1,4 @@
-<p align="center"><img src="Assets/ClipCove.png" width="108" alt="ClipCove"></p>
+<p align="center"><img src="Assets/ClipCove.svg" width="108" alt="ClipCove"></p>
 <h1 align="center">ClipCove</h1>
 <p align="center">按 <kbd>⌥ V</kbd> 找回复制过的文字、截图和文件。</p>
 <p align="center">简体中文 · <a href="README.en.md">English</a>　·　macOS 14+　·　MIT</p>

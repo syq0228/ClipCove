@@ -1,4 +1,4 @@
-<p align="center"><img src="Assets/ClipCove.png" width="108" alt="ClipCove"></p>
+<p align="center"><img src="Assets/ClipCove.svg" width="108" alt="ClipCove"></p>
 <h1 align="center">ClipCove</h1>
 <p align="center">Press <kbd>Option V</kbd> to find text, screenshots and files you copied earlier.</p>
 <p align="center"><a href="README.md">简体中文</a> · English　·　macOS 14+　·　MIT</p>
