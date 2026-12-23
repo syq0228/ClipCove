@@ -1,16 +1,27 @@
-<p align="center"><img src="Assets/ClipCove.png" width="112" alt="ClipCove"></p>
+<p align="center"><img src="Assets/ClipCove.png" width="108" alt="ClipCove"></p>
+<h1 align="center">ClipCove</h1>
+<p align="center">Press <kbd>Option V</kbd> to find text, screenshots and files you copied earlier.</p>
+<p align="center"><a href="README.md">简体中文</a> · English　·　macOS 14+　·　MIT</p>
 
-# ClipCove
+<p align="center">
+  <a href="https://github.com/syq0228/ClipCove/releases/download/v1.0.1/ClipCove-arm64.dmg"><img src="Assets/README/arm64.svg" width="224" alt="Download Apple Silicon · arm64 DMG"></a>
+  <a href="https://github.com/syq0228/ClipCove/releases/download/v1.0.1/ClipCove-x86_64.dmg"><img src="Assets/README/x86_64.svg" width="224" alt="Download Intel Mac · x86_64 DMG"></a>
+</p>
+<p align="center">
+  <a href="https://github.com/syq0228/ClipCove/releases/tag/v1.0.1">Install guide and checksums</a>　·　<a href="https://github.com/syq0228/ClipCove/releases/tag/v1.0.0">Previous release v1.0.0</a>　·　<a href="https://github.com/syq0228/ClipCove/releases">All releases</a>
+</p>
 
-[简体中文](README.md) · English
+<p align="center">
+  <img src="Assets/README/light.png" width="48%" alt="Light mode with a pinned note, image and file previews">
+  <img src="Assets/README/dark.png" width="48%" alt="Dark mode with matching text and filenames highlighted">
+</p>
+<p align="center"><sub>Light · Browse history and previews　　 Dark · Search text and filenames</sub></p>
 
-ClipCove keeps a searchable clipboard history in the macOS menu bar. Press **Option-V** to find text, screenshots or files you copied earlier. Press Return to put a selection back on the clipboard. The app interface is in Simplified Chinese.
-
-**1.0.0** · Apple silicon & Intel · macOS 14 or later · MIT
+ClipCove lives in the Mac menu bar. Type to filter your history, press **Return** to copy a result, then **Command-V** to paste. Pin favorites and keep your history on your Mac. The interface is in Simplified Chinese.
 
 ## Install
 
-1. Open the [download page](https://github.com/syq0228/ClipCove/releases/tag/v1.0.0). Choose arm64 for Apple silicon or x86_64 for Intel (tested under Rosetta only).
+1. Check  → **About This Mac**. Choose **Apple Silicon** for M-series chips or **Intel Mac** for Intel processors. The Intel build was tested under Rosetta only.
 2. Open the disk image, drag ClipCove to Applications and launch it from there.
 3. Allow clipboard access if prompted. Click the clipboard icon in the menu bar to open the panel.
 

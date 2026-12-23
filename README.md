@@ -1,16 +1,27 @@
-<p align="center"><img src="Assets/ClipCove.png" width="112" alt="ClipCove"></p>
+<p align="center"><img src="Assets/ClipCove.png" width="108" alt="ClipCove"></p>
+<h1 align="center">ClipCove</h1>
+<p align="center">按 <kbd>⌥ V</kbd> 找回复制过的文字、截图和文件。</p>
+<p align="center">简体中文 · <a href="README.en.md">English</a>　·　macOS 14+　·　MIT</p>
 
-# ClipCove
+<p align="center">
+  <a href="https://github.com/syq0228/ClipCove/releases/download/v1.0.1/ClipCove-arm64.dmg"><img src="Assets/README/arm64.svg" width="224" alt="下载 Apple Silicon · arm64 DMG"></a>
+  <a href="https://github.com/syq0228/ClipCove/releases/download/v1.0.1/ClipCove-x86_64.dmg"><img src="Assets/README/x86_64.svg" width="224" alt="下载 Intel Mac · x86_64 DMG"></a>
+</p>
+<p align="center">
+  <a href="https://github.com/syq0228/ClipCove/releases/tag/v1.0.1">安装指南与校验文件</a>　·　<a href="https://github.com/syq0228/ClipCove/releases/tag/v1.0.0">上一版 v1.0.0</a>　·　<a href="https://github.com/syq0228/ClipCove/releases">所有版本</a>
+</p>
 
-简体中文 · [English](README.en.md)
+<p align="center">
+  <img src="Assets/README/light.png" width="48%" alt="浅色模式下的置顶记录、图片与文件预览">
+  <img src="Assets/README/dark.png" width="48%" alt="深色模式下搜索海湾，匹配文字和文件名高亮">
+</p>
+<p align="center"><sub>浅色 · 浏览历史和缩略图　　　　　深色 · 搜索文字和文件名</sub></p>
 
-ClipCove 是一款常驻 macOS 菜单栏的剪贴板历史工具。按 **⌥ V** 搜索之前复制的文字、截图和文件，按回车取回选中的内容。界面使用简体中文。
-
-**1.0.0** · Apple 芯片及 Intel · macOS 14 或更高版本 · MIT
+ClipCove 常驻 Mac 菜单栏。输入关键词筛选记录，按 **回车** 取回选中项，再用 **⌘ V** 粘贴。常用内容可以置顶，历史记录只保存在本机。
 
 ## 安装
 
-1. 打开[下载与安装指南](https://github.com/syq0228/ClipCove/releases/tag/v1.0.0)。Apple 芯片选 arm64，Intel 选 x86_64（仅通过 Rosetta 自测）。
+1. 在  → **关于本机** 查看芯片。M 系列选 **Apple Silicon**，Intel 处理器选 **Intel Mac**。Intel 版仅在 Rosetta 下完成自测。
 2. 打开磁盘映像，将 ClipCove 拖到「应用程序」，再从「应用程序」打开。
 3. 当系统询问是否允许读取剪贴板时，允许后才能记录新内容。可点击菜单栏的剪贴板图标打开面板。
 
