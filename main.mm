@@ -103,6 +103,42 @@ static NSImageView *tile(NSRect r){
     im.layer.backgroundColor=[NSColor colorWithWhite:0.5 alpha:0.09].CGColor;
     return im;
 }
+// Keep the native drag target and fade behavior; only narrow the painted thumb.
+@interface ClipCoveScroller : NSScroller
+@end
+@implementation ClipCoveScroller
++ (BOOL)isCompatibleWithOverlayScrollers { return YES; }
+- (void)drawKnobSlotInRect:(NSRect)slotRect highlight:(BOOL)flag {}
+- (NSRect)thumbRect {
+    NSRect knob=[self rectForPart:NSScrollerKnob];
+    if(NSIsEmptyRect(knob))return NSZeroRect;
+    return NSMakeRect(round(NSMaxX(self.bounds)-6),NSMinY(knob),4,NSHeight(knob));
+}
+- (void)drawKnob {
+    NSRect thumb=[self thumbRect];
+    if(NSIsEmptyRect(thumb))return;
+    [[NSColor.labelColor colorWithAlphaComponent:0.35] setFill];
+    [[NSBezierPath bezierPathWithRoundedRect:thumb xRadius:2 yRadius:2] fill];
+}
+@end
+
+// Mouse-driven Macs may force legacy scrollbars. Extend the list under
+// the transparent hit area, leaving only a narrow visible gutter.
+@interface ClipCoveScrollView : NSScrollView
+@end
+@implementation ClipCoveScrollView
+- (void)tile {
+    [super tile];
+    NSScroller *bar=self.verticalScroller;
+    if(self.scrollerStyle!=NSScrollerStyleLegacy || !bar || bar.hidden)return;
+    NSRect frame=self.contentView.frame;
+    CGFloat right=NSMaxX(self.bounds);
+    if(NSMaxX(bar.frame)<right-1)return;
+    frame.size.width=MAX(0,right-8-NSMinX(frame));
+    self.contentView.frame=frame;
+}
+@end
+
 @interface App:NSObject<NSApplicationDelegate,NSWindowDelegate,NSTableViewDelegate,NSTableViewDataSource,NSSearchFieldDelegate>{
     SystemClock clock_;
     std::unique_ptr<Store> store;
@@ -341,8 +377,12 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
     sub.frame=NSMakeRect(left,11,w-left-69,17);[cell addSubview:sub];
     NSButton *pin=button(self,@selector(pin:),e.pinned?@"pin.fill":@"pin",e.pinned?@"取消置顶":@"置顶",NSMakeRect(w-63,17,28,30));
     pin.contentTintColor=e.pinned?NSColor.systemPinkColor:NSColor.secondaryLabelColor;
+    pin.autoresizingMask=NSViewMinXMargin;
+    l.autoresizingMask=sub.autoresizingMask=NSViewWidthSizable;
     [cell addSubview:pin];
-    [cell addSubview:button(self,@selector(remove:),@"xmark",@"删除",NSMakeRect(w-33,17,28,30))];
+    NSButton *remove=button(self,@selector(remove:),@"xmark",@"删除",NSMakeRect(w-33,17,28,30));
+    remove.autoresizingMask=NSViewMinXMargin;
+    [cell addSubview:remove];
     return cell;
 }
 -(void)change:(NSInteger)i pin:(BOOL)pin{
@@ -397,14 +437,36 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
 -(void)statusClicked:(id)sender{
     dispatch_async(dispatch_get_main_queue(),^{[self showPanel];});
 }
+// Store the requested height in points. Zero follows the screen's usable height.
+-(void)placePanelOn:(NSScreen *)screen height:(CGFloat)requested{
+    if(!screen)return;
+    NSRect area=screen.visibleFrame;
+    CGFloat maximum=NSHeight(area), minimum=MIN(280.0,maximum);
+    CGFloat h=requested>0 ? MIN(maximum,MAX(minimum,requested)) : maximum;
+    win.minSize=NSMakeSize(454,minimum);
+    win.maxSize=NSMakeSize(454,maximum);
+    [win setFrame:NSMakeRect(NSMinX(area),NSMaxY(area)-h,454,h) display:YES];
+}
+-(void)windowDidEndLiveResize:(NSNotification *)note{
+    if(note.object!=win || testing)return;
+    NSScreen *screen=win.screen ?: NSScreen.mainScreen;
+    CGFloat height=NSHeight(win.frame);
+    if(height>=NSHeight(screen.visibleFrame)-0.5)[prefs removeObjectForKey:@"panelHeight"];
+    else [prefs setDouble:height forKey:@"panelHeight"];
+    [self placePanelOn:screen height:height];
+}
+-(void)applicationDidChangeScreenParameters:(NSNotification *)note{
+    if(win.visible && !testing)
+        [self placePanelOn:win.screen ?: NSScreen.mainScreen height:[prefs doubleForKey:@"panelHeight"]];
+}
 -(void)showPanel{
     if(modal||failed)return;
     NSRunningApplication *front=NSWorkspace.sharedWorkspace.frontmostApplication;
     if(front.processIdentifier!=NSProcessInfo.processInfo.processIdentifier)previous=front;
     [self capture];search.stringValue=@"";[self refresh];
-    NSRect r=(NSScreen.mainScreen ?: NSScreen.screens.firstObject).visibleFrame;
-    for(NSScreen *sc in NSScreen.screens)if(NSPointInRect(NSEvent.mouseLocation,sc.frame))r=sc.visibleFrame;
-    [win setFrameOrigin:NSMakePoint(round(NSMidX(r)-win.frame.size.width/2),round(NSMidY(r)-win.frame.size.height/2))];
+    NSScreen *screen=NSScreen.mainScreen ?: NSScreen.screens.firstObject;
+    for(NSScreen *sc in NSScreen.screens)if(NSPointInRect(NSEvent.mouseLocation,sc.frame)){screen=sc;break;}
+    [self placePanelOn:screen height:[prefs doubleForKey:@"panelHeight"]];
     if(NSApp.hidden)[NSApp unhide:nil];
     if(win.miniaturized)[win deminiaturize:nil];
     [NSApp activateIgnoringOtherApps:YES];
@@ -476,6 +538,7 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
     };
     add(paused?@"继续记录":@"暂停记录",1,NO);
     add([NSString stringWithFormat:@"历史记录上限（%d 条）…",savedLimit()],4,NO);
+    add(@"窗口高度：铺满左侧",5,[prefs doubleForKey:@"panelHeight"]<=0);
     add(@"选中后自动粘贴",2,[prefs boolForKey:@"paste"]);
     add(@"登录时启动",3,SMAppService.mainAppService.status==SMAppServiceStatusEnabled);
     [m addItem:NSMenuItem.separatorItem];
@@ -493,6 +556,10 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
     NSInteger tag=it.tag;
     NSString *error=nil;
     if(tag==1){paused=!paused;last=pb.changeCount;status.button.image=icon(paused?@"pause.circle":@"clipboard");[prefs setBool:paused forKey:@"paused"];}
+    if(tag==5){
+        [prefs removeObjectForKey:@"panelHeight"];
+        [self placePanelOn:win.screen ?: NSScreen.mainScreen height:0];
+    }
     if(tag==4){[self editLimit];}
     if(tag==2){
         BOOL on=![prefs boolForKey:@"paste"];[prefs setBool:on forKey:@"paste"];
@@ -513,7 +580,9 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
     [self refresh];
 }
 -(void)buildWindow{
-    win=[[NSWindow alloc]initWithContentRect:NSMakeRect(0,0,454,504) styleMask:NSWindowStyleMaskTitled|NSWindowStyleMaskFullSizeContentView backing:NSBackingStoreBuffered defer:NO];
+    win=[[NSWindow alloc]initWithContentRect:NSMakeRect(0,0,454,504) styleMask:NSWindowStyleMaskTitled|NSWindowStyleMaskFullSizeContentView|NSWindowStyleMaskResizable backing:NSBackingStoreBuffered defer:NO];
+    win.minSize=NSMakeSize(454,280);win.maxSize=NSMakeSize(454,CGFLOAT_MAX);
+    [win standardWindowButton:NSWindowZoomButton].hidden=YES;
     win.titleVisibility=NSWindowTitleHidden;win.titlebarAppearsTransparent=YES;
     win.movableByWindowBackground=YES;win.level=NSFloatingWindowLevel;
     win.collectionBehavior=NSWindowCollectionBehaviorCanJoinAllSpaces|NSWindowCollectionBehaviorFullScreenAuxiliary;
@@ -521,21 +590,29 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
     [self applyTheme];
     NSView *v=win.contentView;
     NSTextField *title=label(@"ClipCove",16,YES);title.frame=NSMakeRect(120,463,214,23);title.alignment=NSTextAlignmentCenter;[v addSubview:title];
-    [v addSubview:button(self,@selector(options:),@"gearshape",@"设置",NSMakeRect(14,459,32,32))];
-    [v addSubview:button(self,@selector(clear:),@"trash",@"清空未置顶记录",NSMakeRect(374,459,32,32))];
-    [v addSubview:button(self,@selector(hide),@"xmark.circle",@"隐藏",NSMakeRect(408,459,32,32))];
-    search=[[NSSearchField alloc]initWithFrame:NSMakeRect(18,414,418,35)];
+    [v addSubview:button(self,@selector(options:),@"gearshape",@"设置",NSMakeRect(3,459,32,32))];
+    [v addSubview:button(self,@selector(clear:),@"trash",@"清空未置顶记录",NSMakeRect(385,459,32,32))];
+    [v addSubview:button(self,@selector(hide),@"xmark.circle",@"隐藏",NSMakeRect(419,459,32,32))];
+    const CGFloat side=6, listWidth=NSWidth(v.bounds)-2*side;
+    search=[[NSSearchField alloc]initWithFrame:NSMakeRect(side,414,listWidth,35)];
     search.controlSize=NSControlSizeLarge;search.placeholderString=@"搜索剪贴板历史";search.delegate=self;[v addSubview:search];
-    NSScrollView *sc=[[NSScrollView alloc]initWithFrame:NSMakeRect(8,38,438,366)];
-    sc.drawsBackground=NO;sc.hasVerticalScroller=YES;sc.autohidesScrollers=YES;
+    // Header and search stay at the top, while the list absorbs the height change.
+    for(NSView *item in v.subviews)item.autoresizingMask=NSViewMinYMargin;
+    NSScrollView *sc=[[ClipCoveScrollView alloc]initWithFrame:NSMakeRect(side,38,listWidth,366)];
+    sc.autoresizingMask=NSViewHeightSizable;
+    sc.drawsBackground=NO;sc.autohidesScrollers=YES;
+    sc.verticalScroller=[[ClipCoveScroller alloc] initWithFrame:NSMakeRect(0,0,15,366)];
+    sc.hasVerticalScroller=YES;
+
     table=[[NSTableView alloc]initWithFrame:sc.bounds];table.headerView=nil;
-    table.style=NSTableViewStyleInset;table.backgroundColor=NSColor.clearColor;
+    table.style=NSTableViewStylePlain;table.backgroundColor=NSColor.clearColor;
     table.rowHeight=64;table.intercellSpacing=NSMakeSize(0,5);
-    NSTableColumn *col=[[NSTableColumn alloc]initWithIdentifier:@"clip"];col.width=410;
+    NSTableColumn *col=[[NSTableColumn alloc]initWithIdentifier:@"clip"];col.width=listWidth;
     [table addTableColumn:col];table.columnAutoresizingStyle=NSTableViewUniformColumnAutoresizingStyle;
     table.dataSource=self;table.delegate=self;table.target=self;table.action=@selector(click:);
     sc.documentView=table;[v addSubview:sc];[table sizeLastColumnToFit];
     empty=label(@"",14);empty.frame=NSMakeRect(10,220,434,28);empty.alignment=NSTextAlignmentCenter;empty.textColor=NSColor.secondaryLabelColor;[v addSubview:empty];
+    empty.autoresizingMask=NSViewMinYMargin|NSViewMaxYMargin;
     footer=label(@"",12);footer.frame=NSMakeRect(10,11,434,19);footer.alignment=NSTextAlignmentCenter;footer.textColor=NSColor.secondaryLabelColor;[v addSubview:footer];
     [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown handler:^NSEvent*(NSEvent *e){
         if(self->modal)return e;
@@ -666,6 +743,35 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
     search.stringValue=@"中文";[self refresh];assert(rows.size()==1);
     search.stringValue=@"";[self refresh];assert(rows.size()==3);
     NSView *v=win.contentView;[v layoutSubtreeIfNeeded];
+    NSScreen *screen=NSScreen.mainScreen;
+    NSRect area=screen.visibleFrame;
+    for(CGFloat h : {0.0, 380.0, 1.0, 10000.0, 504.0}){
+        [self placePanelOn:screen height:h];
+        [v layoutSubtreeIfNeeded];
+        CGFloat expected=h==0?NSHeight(area):MIN(NSHeight(area),MAX(280.0,h));
+        assert(NSMinX(win.frame)==NSMinX(area) && NSMaxY(win.frame)==NSMaxY(area));
+        assert(NSHeight(win.frame)==expected && NSWidth(win.frame)==454);
+        assert(NSHeight(v.bounds)-NSMaxY(search.frame)==55);
+        assert(NSMinY(footer.frame)==11 && NSMinY(table.enclosingScrollView.frame)==38);
+        assert(NSMaxY(table.enclosingScrollView.frame)==NSMinY(search.frame)-10);
+        NSRect row=[table convertRect:[table frameOfCellAtColumn:0 row:0] toView:v];
+        assert(NSMinX(search.frame)==6 && NSMaxX(search.frame)==NSWidth(v.bounds)-6);
+        printf("Row margins: %.0f / %.0f\n",NSMinX(row),NSWidth(v.bounds)-NSMaxX(row));
+        assert(NSMinX(row)==6 && NSMaxX(row)>=NSWidth(v.bounds)-14 && NSMaxX(row)<=NSWidth(v.bounds)-6);
+        if(h==1.0){
+            NSScrollView *scroll=table.enclosingScrollView;
+            ClipCoveScroller *bar=(ClipCoveScroller *)scroll.verticalScroller;
+            assert([bar isKindOfClass:ClipCoveScroller.class]);
+            assert(NSWidth(scroll.contentView.frame)>=NSWidth(scroll.bounds)-8);
+            [table scrollRowToVisible:2];
+            assert(NSMinY(table.visibleRect)>0);
+            [table scrollRowToVisible:0];
+            assert(NSMinY(table.visibleRect)<=0);
+            printf("Scroller: thumb %.0f, target %.0f, viewport %.0f\n",NSWidth(bar.thumbRect),NSWidth(bar.bounds),NSWidth(scroll.contentView.frame));
+            assert(NSWidth(bar.thumbRect)==4 && NSWidth(bar.bounds)>4);
+        }
+        printf("Layout: %.0f x %.0f, list %.0f, origin %.0f %.0f\n",NSWidth(win.frame),expected,NSHeight(table.enclosingScrollView.frame),NSMinX(win.frame),NSMinY(win.frame));
+    }
     NSBitmapImageRep *rep=[v bitmapImageRepForCachingDisplayInRect:v.bounds];
     [v cacheDisplayInRect:v.bounds toBitmapImageRep:rep];
     [[rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}]writeToFile:@"test.png" atomically:YES];

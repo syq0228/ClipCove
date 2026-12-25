@@ -1,23 +1,25 @@
-<p align="center"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.0.1/Assets/ClipCove.png" width="108" alt="ClipCove"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.0.4/Assets/ClipCove.png" width="108" alt="ClipCove"></p>
 <h1 align="center">ClipCove</h1>
 <p align="center">按 <kbd>⌥ V</kbd> 找回复制过的文字、截图和文件。</p>
 <p align="center">简体中文 · <a href="README.en.md">English</a>　·　macOS 14+　·　MIT</p>
 
 <p align="center">
-  <a href="https://github.com/syq0228/ClipCove/releases/download/v1.0.1/ClipCove-arm64.dmg"><img src="Assets/README/arm64.svg" width="154" alt="下载 Apple Silicon · arm64 DMG"></a>
-  <a href="https://github.com/syq0228/ClipCove/releases/download/v1.0.1/ClipCove-x86_64.dmg"><img src="Assets/README/x86_64.svg" width="154" alt="下载 Intel Mac · x86_64 DMG"></a>
+  <a href="https://github.com/syq0228/ClipCove/releases/download/v1.0.4/ClipCove-arm64.dmg"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.0.4/Assets/README/arm64.svg" width="154" alt="下载 Apple Silicon · arm64 DMG"></a>
+  <a href="https://github.com/syq0228/ClipCove/releases/download/v1.0.4/ClipCove-x86_64.dmg"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.0.4/Assets/README/x86_64.svg" width="154" alt="下载 Intel Mac · x86_64 DMG"></a>
 </p>
 <p align="center">
-  <a href="https://github.com/syq0228/ClipCove/releases/tag/v1.0.1">安装指南与校验文件</a>　·　<a href="https://github.com/syq0228/ClipCove/releases/tag/v1.0.0">上一版 v1.0.0</a>　·　<a href="https://github.com/syq0228/ClipCove/releases">所有版本</a>
+  <a href="https://github.com/syq0228/ClipCove/releases/tag/v1.0.4">安装指南与校验文件</a>　·　<a href="https://github.com/syq0228/ClipCove/releases/tag/v1.0.1">上一版 v1.0.1</a>　·　<a href="https://github.com/syq0228/ClipCove/releases">所有版本</a>
 </p>
 
 <p align="center">
-  <img src="Assets/README/light.png" width="48%" alt="浅色模式下的置顶记录、图片与文件预览">
-  <img src="Assets/README/dark.png" width="48%" alt="深色模式下搜索海湾，匹配文字和文件名高亮">
+  <img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.0.4/Assets/README/light.png" width="48%" alt="浅色模式下的置顶记录、图片与文件预览">
+  <img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.0.4/Assets/README/dark.png" width="48%" alt="深色模式下搜索海湾，匹配文字和文件名高亮">
 </p>
 <p align="center"><sub>浅色 · 浏览历史和缩略图　　　　　深色 · 搜索文字和文件名</sub></p>
 
 ClipCove 常驻 Mac 菜单栏。输入关键词筛选记录，按 **回车** 取回选中项，再用 **⌘ V** 粘贴。常用内容可以置顶，历史记录只保存在本机。
+
+**v1.0.4 新版侧栏** · 按 **⌥ V**，面板会贴着鼠标所在屏幕的左侧打开，默认占满可用高度。拖动底边可调整高度，重新打开时保留设置。要恢复全高，点击齿轮，选择「窗口高度：铺满左侧」。
 
 ## 安装
 

@@ -1,23 +1,25 @@
-<p align="center"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.0.1/Assets/ClipCove.png" width="108" alt="ClipCove"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.0.4/Assets/ClipCove.png" width="108" alt="ClipCove"></p>
 <h1 align="center">ClipCove</h1>
 <p align="center">Press <kbd>Option V</kbd> to find text, screenshots and files you copied earlier.</p>
 <p align="center"><a href="README.md">简体中文</a> · English　·　macOS 14+　·　MIT</p>
 
 <p align="center">
-  <a href="https://github.com/syq0228/ClipCove/releases/download/v1.0.1/ClipCove-arm64.dmg"><img src="Assets/README/arm64.svg" width="154" alt="Download Apple Silicon · arm64 DMG"></a>
-  <a href="https://github.com/syq0228/ClipCove/releases/download/v1.0.1/ClipCove-x86_64.dmg"><img src="Assets/README/x86_64.svg" width="154" alt="Download Intel Mac · x86_64 DMG"></a>
+  <a href="https://github.com/syq0228/ClipCove/releases/download/v1.0.4/ClipCove-arm64.dmg"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.0.4/Assets/README/arm64.svg" width="154" alt="Download Apple Silicon · arm64 DMG"></a>
+  <a href="https://github.com/syq0228/ClipCove/releases/download/v1.0.4/ClipCove-x86_64.dmg"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.0.4/Assets/README/x86_64.svg" width="154" alt="Download Intel Mac · x86_64 DMG"></a>
 </p>
 <p align="center">
-  <a href="https://github.com/syq0228/ClipCove/releases/tag/v1.0.1">Install guide and checksums</a>　·　<a href="https://github.com/syq0228/ClipCove/releases/tag/v1.0.0">Previous release v1.0.0</a>　·　<a href="https://github.com/syq0228/ClipCove/releases">All releases</a>
+  <a href="https://github.com/syq0228/ClipCove/releases/tag/v1.0.4">Install guide and checksums</a>　·　<a href="https://github.com/syq0228/ClipCove/releases/tag/v1.0.1">Previous release v1.0.1</a>　·　<a href="https://github.com/syq0228/ClipCove/releases">All releases</a>
 </p>
 
 <p align="center">
-  <img src="Assets/README/light.png" width="48%" alt="Light mode with a pinned note, image and file previews">
-  <img src="Assets/README/dark.png" width="48%" alt="Dark mode with matching text and filenames highlighted">
+  <img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.0.4/Assets/README/light.png" width="48%" alt="Light mode with a pinned note, image and file previews">
+  <img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.0.4/Assets/README/dark.png" width="48%" alt="Dark mode with matching text and filenames highlighted">
 </p>
 <p align="center"><sub>Light · Browse history and previews　　 Dark · Search text and filenames</sub></p>
 
 ClipCove lives in the Mac menu bar. Type to filter your history, press **Return** to copy a result, then **Command-V** to paste. Pin favorites and keep your history on your Mac. The interface is in Simplified Chinese.
+
+**New in v1.0.4** · Press **Option-V** to open the panel along the left edge of the display under your pointer. It fills the available height by default. Drag the bottom edge to resize it. ClipCove remembers the height. To reset it, open the gear menu and select **窗口高度：铺满左侧**.
 
 ## Install
 
