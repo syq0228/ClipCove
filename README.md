@@ -1,57 +1,138 @@
-<p align="center"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.0.4/Assets/ClipCove.png" width="108" alt="ClipCove"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.0/Assets/ClipCove.png" width="108" alt="ClipCove"></p>
 <h1 align="center">ClipCove</h1>
 <p align="center">按 <kbd>⌥ V</kbd> 找回复制过的文字、截图和文件。</p>
-<p align="center">简体中文 · <a href="README.en.md">English</a>　·　macOS 14+　·　MIT</p>
+<p align="center">简体中文 · <a href="README.en.md">English</a>　·　v1.1.0　·　macOS 14+　·　MIT</p>
 
 <p align="center">
-  <a href="https://github.com/syq0228/ClipCove/releases/download/v1.0.4/ClipCove-arm64.dmg"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.0.4/Assets/README/arm64.svg" width="154" alt="下载 Apple Silicon · arm64 DMG"></a>
-  <a href="https://github.com/syq0228/ClipCove/releases/download/v1.0.4/ClipCove-x86_64.dmg"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.0.4/Assets/README/x86_64.svg" width="154" alt="下载 Intel Mac · x86_64 DMG"></a>
+  <a href="https://github.com/syq0228/ClipCove/releases/download/v1.1.0/ClipCove-arm64.dmg"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.0/Assets/README/arm64.svg" width="154" alt="下载 Apple Silicon · arm64 DMG"></a>
+  <a href="https://github.com/syq0228/ClipCove/releases/download/v1.1.0/ClipCove-x86_64.dmg"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.0/Assets/README/x86_64.svg" width="154" alt="下载 Intel Mac · x86_64 DMG"></a>
 </p>
 <p align="center">
-  <a href="https://github.com/syq0228/ClipCove/releases/tag/v1.0.4">安装指南与校验文件</a>　·　<a href="https://github.com/syq0228/ClipCove/releases/tag/v1.0.1">上一版 v1.0.1</a>　·　<a href="https://github.com/syq0228/ClipCove/releases">所有版本</a>
+  <a href="https://github.com/syq0228/ClipCove/releases/tag/v1.1.0">安装指南与校验文件</a>　·　<a href="https://github.com/syq0228/ClipCove/releases/tag/v1.0.4">上一版 v1.0.4</a>　·　<a href="https://github.com/syq0228/ClipCove/releases">所有版本</a>
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.0.4/Assets/README/light.png" width="48%" alt="浅色模式下的置顶记录、图片与文件预览">
-  <img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.0.4/Assets/README/dark.png" width="48%" alt="深色模式下搜索海湾，匹配文字和文件名高亮">
+  <img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.0/Assets/README/light.png" width="48%" alt="浅色全高侧栏，含文档、视频、截图和置顶富文本">
+  <img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.0/Assets/README/dark.png" width="48%" alt="深色全高侧栏，含四文件拼图和不同卡片高度">
 </p>
-<p align="center"><sub>浅色 · 浏览历史和缩略图　　　　　深色 · 搜索文字和文件名</sub></p>
+<p align="center"><sub>浅色 · 多行文本与文件缩略图　　　　深色 · 放大的四文件拼图</sub><br><sub>同一组 18 条记录在两种外观下的实拍。点击图片查看原图。</sub></p>
 
-ClipCove 常驻 Mac 菜单栏。输入关键词筛选记录，按 **回车** 取回选中项，再用 **⌘ V** 粘贴。常用内容可以置顶，历史记录只保存在本机。
+## 三步取回刚才复制的内容
 
-**v1.0.4 新版侧栏** · 按 **⌥ V**，面板会贴着鼠标所在屏幕的左侧打开，默认占满可用高度。拖动底边可调整高度，重新打开时保留设置。要恢复全高，点击齿轮，选择「窗口高度：铺满左侧」。
+1. **呼出**　按 <kbd>⌥ V</kbd> 或点击菜单栏的剪贴板图标，面板会贴在鼠标所在屏幕左侧。首次使用请先复制一段新内容。
+2. **查找**　直接输入文字或文件名，列表会忽略大小写筛选并突出显示匹配内容。按 ↑ 或 ↓ 选择记录。搜索依据是文字和显示名称，不会识别图片中的字或搜索文档正文。
+3. **粘贴**　单击卡片或按回车，ClipCove 会把选中内容放回剪贴板，收起面板并返回原应用。按 <kbd>⌘ V</kbd> 粘贴。也可以在齿轮菜单开启「选中后自动粘贴」。
 
-## 安装
+点击面板外部可以直接收起，不改变剪贴板，也不会把焦点抢回上一个应用。重新呼出会清空搜索词。设置菜单、确认弹窗和调整窗口高度时不会触发误关。
 
-1. 在  → **关于本机** 查看芯片。M 系列选 **Apple Silicon**，Intel 处理器选 **Intel Mac**。Intel 版仅在 Rosetta 下完成自测。
-2. 打开磁盘映像，将 ClipCove 拖到「应用程序」，再从「应用程序」打开。
-3. 当系统询问是否允许读取剪贴板时，允许后才能记录新内容。可点击菜单栏的剪贴板图标打开面板。
+## 安装与升级
 
-此构建只使用本地临时签名，未经 Apple 公证。其他 Mac 可能阻止打开。如遇限制，可审阅源码后在本机编译。若已运行旧版 CopyClip，请先退出它以释放快捷键。ClipCove 使用独立的设置和历史库，不自动导入旧记录。
+在  → **关于本机** 查看芯片。M 系列选 Apple Silicon，Intel 处理器选 Intel Mac。两个安装包都要求 macOS 14 或更高版本。
 
-## 日常操作
+1. 下载对应的 DMG。升级前请从齿轮菜单退出旧版 ClipCove。
+2. 打开 DMG，把 ClipCove 拖到「应用程序」。升级时选择替换，再从「应用程序」启动。
+3. 首次启动时按需确认权限。原有 ClipCove 设置和历史记录保留在本机。旧版 CopyClip 使用独立数据库，不会自动迁移，请先退出它以免快捷键冲突。
 
-| 操作 | 默认按键 |
+> 两个安装包均为本机临时签名，未经 Apple 公证。macOS 可能阻止打开。可审阅源码后在本机构建。Intel 版仅在 Rosetta 下完成自测，尚未在 Intel 真机验证。
+
+## 复制内容与预览
+
+### 文字、链接和带格式粘贴
+
+- **纯文本与链接**　把常用地址、代码或段落复制一次即可搜索。长文本的卡片只显示节选，取回时会复制完整的已保存内容。
+- **Word 等应用的 RTF**　预览可显示不同字体、字号、颜色、粗体、斜体、下划线和删除线。卡片内字号限制在 11–18 pt。选中时会同时写回原始 RTF 和纯文本，大字号不会因为预览缩小而改变。
+- **网页 HTML**　来源同时提供纯文本时，可预览常见行内样式。预览不加载网页外部资源。复杂排版、缺失字体或无法匹配的内容会简化显示。粘贴效果取决于目标应用支持的格式和粘贴选项。
+- **同文换格式**　同一段文字重新复制后采用最新格式，并保留置顶和卡片高度。若来源只提供纯文本，无法从纯文本还原字体。旧记录缺少格式时，请从原应用重新复制。
+
+文字、RTF 与 HTML 合计上限为 4 MB。优先保留纯文本和可容纳的 RTF，再保留能放下的 HTML。纯文本本身超过上限时会跳过该条。较大的 HTML 可能只显示纯文本预览。
+
+### 截图、文件和文件夹
+
+| 复制方式 | 预览效果 | 实际保存 |
+| --- | --- | --- |
+| 截图到剪贴板、复制图片内容 | 缩略图和像素尺寸 | 静态 PNG，最多 32 MB、4000 万像素 |
+| 在访达复制图片文件 | 缩略图和文件名 | 图片文件路径 |
+| PDF、Word、Excel、PowerPoint | 首页、文档、表格或幻灯片缩略图 | 文件路径 |
+| 视频、RTF、Markdown、CSV、TXT | 视频画面或系统可生成的预览 | 文件路径 |
+| 文件夹、ZIP、DMG 等 | 文件夹或文件图标，部分格式有快速查看预览 | 本机路径 |
+| 一次复制多个项目 | 数量、名称和前四项拼图 | 整组路径，取回时包含全部项目 |
+
+<p align="center">
+<img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.0/Assets/README/expanded.png" width="49%" alt="拉高的 PDF 卡片和视频、Word、Excel、PowerPoint 文件">
+<img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.0/Assets/README/group.png" width="47%" alt="四文件拼图和 RTF、CSV、Markdown、TXT、DMG、文件夹">
+</p>
+
+按 <kbd>⌃ ⇧ ⌘ 4</kbd> 框选区域，可直接把截图复制到剪贴板。用访达复制同一张图的文件时，ClipCove 只记录路径。**路径记录不是文件备份。** 移动、改名或删除原件后，请重新复制。取回多文件记录时，若有项目找不到，原剪贴板会保留。
+
+缩略图由 macOS 图像解码和快速查看服务生成，结果随系统、文件内容和已安装的预览组件而异。没有内容预览时会显示图标。若来源同时提供带文本的 RTF 和位图，优先保留富文本。其他图片与普通文字同时出现时，优先保留图片。
+
+<details>
+<summary>展开查看十种图片文件的实际缩略图</summary>
+
+<p align="center"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.0/Assets/README/formats.png" width="370" alt="PNG、JPEG、HEIC、HEIF、GIF、TIFF、BMP、WebP、AVIF 和 SVG 文件实拍"></p>
+
+这里用同一个 ClipCove 图标对照不同文件格式。GIF 的缩略图是静态画面。复制图片内容和复制文件是两种不同的操作。
+
+</details>
+
+## 调整侧栏和卡片
+
+| 想调整的部分 | 操作 | 生效范围 |
+| --- | --- | --- |
+| 整个面板的高度 | 拖动底边。选「窗口高度：铺满左侧」恢复全高 | 记住上次高度，默认避开菜单栏和程序坞 |
+| 整列卡片的宽度 | 齿轮 → 默认预览宽度。拖动滑块实时预览或输入整数，点击保存 | 320–1200 pt，默认 442 pt。取消会还原，窄屏自动适配 |
+| 某一条卡片 | 上下拖动卡片底部短横线，双击恢复默认 | 48–480 pt，默认 64 pt。搜索、置顶和重启后保留 |
+| 界面外观 | 齿轮 → 跟随系统、深色或浅色 | 立即切换面板外观 |
+
+<p align="center"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.0/Assets/README/width.png" width="296" alt="默认预览宽度设置，滑块、数字输入和恢复默认按钮"></p>
+
+拉高文字卡片可显示多行，图片和文件卡片拉到 150 pt 后会把预览放在标题上方。压低到 60 pt 以下会隐藏时间。左右基础留白各 6 pt，滚动条滑块宽 4 pt，鼠标可拖动的区域更宽。常显滚动条会占用列表右侧 8 pt。
+
+## 历史记录与隐私
+
+<p align="center"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.0/Assets/README/limit.png" width="302" alt="历史记录上限设置，默认 100 条"></p>
+
+- **去重与置顶**　重复复制的内容合并为一条。点击图钉、按 ⌃ 回车或按住 Control 单击卡片切换置顶。置顶记录排在前面，超过上限时先移除最旧的未置顶记录。
+- **设置上限**　齿轮 → 历史记录上限。默认 100 条，范围 1–10000，必须大于当前置顶数量。调低上限涉及删除时会先请求确认。
+- **删除与清空**　卡片右侧 × 删除单条，包括置顶条目。顶部垃圾桶在确认后清空全部未置顶记录，保留置顶项和系统剪贴板。右上角的圆圈 × 只隐藏面板。
+- **暂停记录**　复制密码、验证码或机密信息前，在齿轮菜单选择「暂停记录」。菜单栏图标会变成暂停符号。选择「继续记录」后只捕获接下来的变化，不补录暂停期间的内容。
+- **本机存储**　历史保存在未加密的 SQLite 数据库 `~/Library/Application Support/ClipCove/history.db`。应用不上传或同步剪贴板。缩略图在内存中缓存，系统快速查看可能另有缓存。应用会忽略部分带保密、临时或自动生成标记的内容，但无法识别所有敏感信息。约每 0.45 秒检查一次剪贴板，短时间连续复制可能漏掉中间内容。
+
+## 权限、登录启动与更新
+
+<p align="center"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.0/Assets/README/permissions.png" width="264" alt="ClipCove 权限管理窗口，含重新检查和打开系统设置"></p>
+
+**权限管理**　首次启动会检查剪贴板并请求辅助功能权限。macOS 决定系统提示的出现时机。跳过辅助功能授权仍可手动粘贴。齿轮 → 权限管理可重新检查或打开系统设置。升级后若授权失效，请在「系统设置 → 隐私与安全性 → 辅助功能」重新确认 ClipCove。
+
+**自动粘贴**　授权不会自动打开这个功能。勾选「选中后自动粘贴」后，ClipCove 会在原应用恢复焦点且剪贴板未发生新变化时尝试发送 ⌘ V。若目标应用不接受模拟按键，仍可手动粘贴。
+
+**登录时启动**　勾选后，ClipCove 在登录 Mac 时常驻菜单栏。系统若要求批准，请到「登录项」确认。取消勾选即可关闭。点击面板外部只隐藏窗口，完全退出请用齿轮菜单。
+
+**自动与手动更新**　运行时默认每天检查一次 [GitHub 正式版](https://github.com/syq0228/ClipCove/releases/latest)。只下载比本机更新且匹配芯片的 DMG，核对文件大小与 SHA-256。选择「安装并重新启动」才会替换应用。选择「稍后」保留当前版本。关闭「自动检查并下载更新」后仍可手动点击「检查更新」。更新请求不含剪贴板内容。若检查失败、安装目录不可写或旧版没有更新菜单，请从发布页手动升级。
+
+## 快捷键
+
+| 操作 | 按键 |
 | --- | --- |
-| 打开或隐藏面板 | ⌥ V |
-| 筛选历史 | 直接输入文字或文件名 |
-| 上下选择 | ↑ / ↓ |
-| 放回剪贴板 | 回车或单击记录 |
-| 粘贴到原窗口 | ⌘ V |
-| 置顶或取消置顶 | ⌃ 回车或图钉按钮 |
-| 删除选中记录 | ⌘ 退格，搜索为空时也可直接退格 |
-| 清空搜索，再隐藏面板 | Esc |
+| 打开或收起 | ⌥ V。齿轮菜单可改为 ⇧ ⌘ V、⌃ ⌥ V 或 ⌥ ⌘ V |
+| 查找、切换选中项 | 直接输入，↑ / ↓ |
+| 取回、粘贴 | 回车或单击，随后 ⌘ V |
+| 切换置顶 | ⌃ 回车 |
+| 删除记录 | ⌘ 退格。搜索框为空时也可直接退格或向前删除 |
+| 清空搜索、隐藏面板 | Esc。已有搜索词时再按一次收起 |
+| 退出应用 | 面板中按 ⌘ Q |
 
-齿轮菜单可暂停记录、修改快捷键、切换外观和开启登录启动。「选中后自动粘贴」默认关闭，开启时需要辅助功能权限，部分应用可能不接受模拟按键。
+### 校验下载文件
 
-## 保存哪些内容
+将 DMG 和对应的校验文件下载到同一目录，在该目录运行与芯片匹配的一行。输出 `OK` 表示文件和校验值一致。
 
-- **文字和图片** 支持纯文本、带纯文本的 HTML 和常见图片格式。直接复制的图片以静态 PNG 保存，图片和文字同时存在时优先保存图片。文字和 HTML 合计上限 4 MB，保存的 PNG 上限 32 MB，最多 4000 万像素。
-- **访达文件** 只保存文件或文件夹的本机路径。预览时按需读取原文件，多选最多展示前四项。系统不支持预览时显示图标。移动、改名或删除原文件后，记录可能无法使用。
-- **历史上限** 默认共 100 条，可设为 1 至 10000 条，需大于已置顶条数。重复内容会合并，超出上限时先移除最旧的未置顶记录。调低上限涉及删除时会先确认。清空历史会保留置顶项。
-- **隐私** 历史以未加密 SQLite 文件保存在 `~/Library/Application Support/ClipCove/history.db`。应用没有上传或同步功能。缩略图在内存中缓存，macOS 快速查看可能有独立缓存。程序跳过一些带保密或临时标记的内容，无法识别所有密码和验证码，复制敏感信息前请暂停记录。每 0.45 秒检查一次剪贴板，快速连续复制时可能漏掉中间内容。
+```sh
+shasum -a 256 -c SHA256SUMS.txt         # Apple silicon
+shasum -a 256 -c SHA256SUMS-x86_64.txt  # Intel
+```
 
 ## 从源码构建
+
 
 在 Apple 芯片或 Intel Mac 上安装 Apple Command Line Tools 或 Xcode。项目使用 Objective-C++、C++20、AppKit、ImageIO、Quick Look 和系统 SQLite，无需下载第三方库。在仓库根目录运行以下命令。
 

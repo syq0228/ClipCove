@@ -1,57 +1,138 @@
-<p align="center"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.0.4/Assets/ClipCove.png" width="108" alt="ClipCove"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.0/Assets/ClipCove.png" width="108" alt="ClipCove"></p>
 <h1 align="center">ClipCove</h1>
 <p align="center">Press <kbd>Option V</kbd> to find text, screenshots and files you copied earlier.</p>
-<p align="center"><a href="README.md">简体中文</a> · English　·　macOS 14+　·　MIT</p>
+<p align="center"><a href="README.md">简体中文</a> · English　·　v1.1.0　·　macOS 14+　·　MIT</p>
 
 <p align="center">
-  <a href="https://github.com/syq0228/ClipCove/releases/download/v1.0.4/ClipCove-arm64.dmg"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.0.4/Assets/README/arm64.svg" width="154" alt="Download Apple Silicon · arm64 DMG"></a>
-  <a href="https://github.com/syq0228/ClipCove/releases/download/v1.0.4/ClipCove-x86_64.dmg"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.0.4/Assets/README/x86_64.svg" width="154" alt="Download Intel Mac · x86_64 DMG"></a>
+  <a href="https://github.com/syq0228/ClipCove/releases/download/v1.1.0/ClipCove-arm64.dmg"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.0/Assets/README/arm64.svg" width="154" alt="Download Apple Silicon · arm64 DMG"></a>
+  <a href="https://github.com/syq0228/ClipCove/releases/download/v1.1.0/ClipCove-x86_64.dmg"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.0/Assets/README/x86_64.svg" width="154" alt="Download Intel Mac · x86_64 DMG"></a>
 </p>
 <p align="center">
-  <a href="https://github.com/syq0228/ClipCove/releases/tag/v1.0.4">Install guide and checksums</a>　·　<a href="https://github.com/syq0228/ClipCove/releases/tag/v1.0.1">Previous release v1.0.1</a>　·　<a href="https://github.com/syq0228/ClipCove/releases">All releases</a>
+  <a href="https://github.com/syq0228/ClipCove/releases/tag/v1.1.0">Install guide and checksums</a>　·　<a href="https://github.com/syq0228/ClipCove/releases/tag/v1.0.4">Previous release v1.0.4</a>　·　<a href="https://github.com/syq0228/ClipCove/releases">All releases</a>
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.0.4/Assets/README/light.png" width="48%" alt="Light mode with a pinned note, image and file previews">
-  <img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.0.4/Assets/README/dark.png" width="48%" alt="Dark mode with matching text and filenames highlighted">
+  <img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.0/Assets/README/light.png" width="48%" alt="Full-height light panel with rich text, screenshots, documents and video">
+  <img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.0/Assets/README/dark.png" width="48%" alt="Full-height dark panel with a four-file grid and custom heights">
 </p>
-<p align="center"><sub>Light · Browse history and previews　　 Dark · Search text and filenames</sub></p>
+<p align="center"><sub>Light · Multiline text and thumbnails　　　 Dark · Expanded file grid</sub><br><sub>The same 18 entries in both themes. Click either screenshot to enlarge.</sub></p>
 
-ClipCove lives in the Mac menu bar. Type to filter your history, press **Return** to copy a result, then **Command-V** to paste. Pin favorites and keep your history on your Mac. The interface is in Simplified Chinese.
+## Find and reuse a clip
 
-**New in v1.0.4** · Press **Option-V** to open the panel along the left edge of the display under your pointer. It fills the available height by default. Drag the bottom edge to resize it. ClipCove remembers the height. To reset it, open the gear menu and select **窗口高度：铺满左侧**.
+1. **Open** the panel with <kbd>Option V</kbd> or the clipboard icon in the menu bar. It appears on the left of the display under the pointer. On first use, copy something new.
+2. **Search** by typing part of the text or a filename. Matches are case-insensitive and highlighted. Press ↑ or ↓ to navigate. Search uses text and displayed names, not OCR or the contents of files.
+3. **Paste** by pressing Return or clicking a card, then pressing <kbd>Command V</kbd> in the original app. To combine the two steps, enable **选中后自动粘贴** in the gear menu.
 
-## Install
+Clicking outside dismisses the panel without changing the clipboard or pulling focus away from the click target. Menus, alerts and live window resizing are protected from accidental dismissal. A new invocation clears the search.
 
-1. Check  → **About This Mac**. Choose **Apple Silicon** for M-series chips or **Intel Mac** for Intel processors. The Intel build was tested under Rosetta only.
-2. Open the disk image, drag ClipCove to Applications and launch it from there.
-3. Allow clipboard access if prompted. Click the clipboard icon in the menu bar to open the panel.
+## Install or upgrade
 
-The provided build is ad hoc signed and has no Apple notarization. macOS may block it on another Mac. You can review the source and build locally. Quit any running copy of CopyClip first to free the shortcut. ClipCove uses separate preferences and storage and does not import older history.
+Open  → **About This Mac**. Choose Apple Silicon for M-series chips or Intel Mac for Intel processors. Both require macOS 14 or later. The interface is in Simplified Chinese.
 
-## Controls
+1. Download the appropriate DMG. Quit any running copy of ClipCove from the gear menu.
+2. Open the disk image, drag ClipCove into Applications, choose Replace when upgrading and launch it from Applications.
+3. Review the first-run permissions. ClipCove retains its local history and preferences. The separate CopyClip app uses a different database. Quit it to avoid shortcut conflicts. Its history is not imported.
 
-| Action | Default shortcut |
+> Both builds are ad hoc signed and unnotarized. macOS may block launch. You can review and build the source locally. The Intel build was tested under Rosetta only.
+
+## Captured content and previews
+
+### Text, links and formatted paste
+
+- **Plain text and URLs** are searchable. A long entry shows an excerpt, but selecting it restores the full saved text.
+- **RTF from Word and other apps** can show fonts, color, bold, italics, underlines and strikethrough. The preview limits type size to 11–18 pt. ClipCove restores the original RTF alongside plain text, so the preview size does not change the saved font size.
+- **HTML with fallback text** supports common inline styles. The preview does not fetch external web resources. Complex layouts, missing fonts and mismatched text may fall back to simpler previews. The receiving app chooses which available format to paste.
+- **Recopying the same text** updates its formatting and retains pin state and card height. If the source only provided plain text, the original style cannot be inferred. Recopy older entries from the source app to capture missing formats.
+
+Text, RTF and HTML share a 4 MB limit. Plain text takes priority, followed by RTF and then HTML if they fit. Plain text above the limit is skipped. Large HTML may have a plain preview.
+
+### Screenshots, files and folders
+
+| What you copy | Card preview | What is stored |
+| --- | --- | --- |
+| Screenshot or image pixels | Thumbnail and pixel dimensions | Static PNG, up to 32 MB and 40 megapixels |
+| Image file in Finder | Thumbnail and filename | Local path |
+| PDF, Word, Excel, PowerPoint | First page, document, spreadsheet or slide | Local path |
+| Video, RTF, Markdown, CSV, TXT | Video frame or system preview | Local path |
+| Folder, ZIP, DMG and other files | System icon or Quick Look thumbnail | Local path |
+| Multiple Finder items | Count, names and a grid of the first four items | All selected paths |
+
+<p align="center">
+<img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.0/Assets/README/expanded.png" width="49%" alt="Expanded PDF with video, Word, PowerPoint and Excel entries">
+<img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.0/Assets/README/group.png" width="47%" alt="Four-file grid, RTF, CSV, Markdown, TXT, DMG and folder">
+</p>
+
+Press <kbd>Control Shift Command 4</kbd> to capture a selection to the clipboard. Copying a file in Finder stores a reference, not a backup. After moving, renaming or deleting an original, copy it again. If an item in a group is missing, ClipCove leaves the current clipboard unchanged.
+
+Previews depend on macOS decoders, Quick Look providers and file contents. A system icon appears if no thumbnail is available. RTF with text takes priority over a bitmap. Otherwise an available image takes priority over ordinary text.
+
+<details>
+<summary>See ten image file formats side by side in the list</summary>
+
+<p align="center"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.0/Assets/README/formats.png" width="370" alt="PNG, JPEG, HEIC, HEIF, GIF, TIFF, BMP, WebP, AVIF and SVG files in ClipCove"></p>
+
+These files use the same ClipCove icon for comparison. GIF thumbnails are static. Copying image pixels differs from copying an image file in Finder.
+
+</details>
+
+## Customize the panel
+
+| Control | How to use it | Behavior |
+| --- | --- | --- |
+| Panel height | Drag the bottom edge. Choose 窗口高度：铺满左侧 to reset | Remembers the height. The default fills the area between the menu bar and Dock |
+| Shared preview width | Choose 默认预览宽度. Drag the slider or enter a number and save | 320–1200 pt, default 442 pt. Cancel restores the previous width. Narrow displays limit it automatically |
+| Individual card | Drag the short line at the bottom of a card. Double-click to reset | 48–480 pt, default 64 pt. Persists through search, pinning and restarts |
+| Appearance | Choose 跟随系统, 深色 or 浅色 | Follow the system, dark or light |
+
+<p align="center"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.0/Assets/README/width.png" width="296" alt="Width slider, numeric input and reset button"></p>
+
+Taller text cards wrap across multiple lines. At 150 pt, image and file cards place a large preview above the title. Below 60 pt the timestamp disappears. The panel has 6 pt side margins and a 4 pt scrollbar thumb with a wider drag target. A persistent scrollbar takes 8 pt of list width.
+
+## History and privacy
+
+<p align="center"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.0/Assets/README/limit.png" width="302" alt="History limit set to 100"></p>
+
+- **Deduplicate and pin.** Repeated copies merge. Click the pin, Control-click a card or press Control-Return to toggle a pin. Pins stay at the top. Oldest unpinned entries are evicted first.
+- **Capacity.** Choose 历史记录上限 to set 1–10,000 entries, including pins. The default is 100. The limit must exceed the pin count. Reducing capacity requires confirmation if entries would be deleted.
+- **Delete or clear.** The × on a card removes that item, even if pinned. The trash button asks before clearing all unpinned entries. Pins and the current clipboard remain intact. The circled × at the top hides the panel.
+- **Pause.** Choose 暂停记录 before copying sensitive material. The menu bar icon changes to a pause symbol. 继续记录 resumes capture without importing what you copied while paused.
+- **Storage.** History resides in an unencrypted SQLite database at `~/Library/Application Support/ClipCove/history.db`. ClipCove does not upload or sync clips. Thumbnails are cached in memory. Quick Look may maintain its own cache. Some concealed, temporary and autogenerated items are ignored, but secrets are not always marked. Polling every 0.45 seconds can miss rapid changes.
+
+## Permissions, login and updates
+
+<p align="center"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.0/Assets/README/permissions.png" width="264" alt="Permissions dialog with recheck and system settings options"></p>
+
+**Permissions.** First launch checks clipboard access and requests Accessibility. macOS controls when prompts appear. You can paste manually without Accessibility. Use 权限管理 to recheck access or open System Settings. If a grant stops working after an upgrade, review ClipCove under Privacy & Security → Accessibility.
+
+**Auto-paste.** Granting permission does not enable this option. With 选中后自动粘贴 enabled, ClipCove tries Command-V after the original app regains focus, provided the clipboard has not changed. Some apps ignore simulated keys. Paste manually in those apps.
+
+**Launch at login.** Enable 登录时启动 to keep ClipCove in the menu bar after login. Approve the login item in System Settings if prompted. Uncheck it to disable. Click outside to hide the panel or choose 退出 ClipCove to quit.
+
+**Updates.** By default, ClipCove checks [GitHub Releases](https://github.com/syq0228/ClipCove/releases/latest) daily while running. It downloads a newer stable DMG for the machine and checks its size and SHA-256. Choose 安装并重新启动 to install and relaunch or 稍后 to defer. Turning off 自动检查并下载更新 leaves manual checks available under 检查更新. Requests contain no clipboard data. Use the release page if your installed version lacks the updater, the check fails or the installation directory is read-only.
+
+## Keyboard shortcuts
+
+| Action | Keys |
 | --- | --- |
-| Show or hide the panel | Option-V |
-| Search | Type text or a filename |
-| Move through results | Up / Down |
-| Copy a result | Return or click |
-| Paste in the previous window | Command-V |
-| Toggle a pin | Control-Return or the pin button |
-| Delete the selection | Command-Backspace, or Backspace with an empty search |
-| Clear search, then hide the panel | Escape |
+| Show or hide | Option-V. Alternatives in settings include Shift-Command-V, Control-Option-V and Option-Command-V |
+| Search and navigate | Type, then ↑ or ↓ |
+| Restore and paste | Return or click, then Command-V |
+| Toggle pin | Control-Return |
+| Remove selected item | Command-Delete. With an empty search, Delete or Forward Delete also works |
+| Clear search and dismiss | Escape. Press again to hide after clearing |
+| Quit | Command-Q with the panel active |
 
-Open the gear menu to pause recording, change the shortcut or theme, or launch at login. Optional automatic paste is off by default. It requires Accessibility permission and may be ignored by some apps.
+### Verify a download
 
-## Data and privacy
+Save the DMG and matching checksum file together. In that directory run the command for your chip. Look for `OK`.
 
-- **Text and images.** Plain text, HTML with a text fallback and common image formats are supported. Directly copied images take precedence over text and are stored as static PNGs. Combined text and HTML are limited to 4 MB. Stored PNGs are limited to 32 MB and 40 megapixels.
-- **Finder items.** Only local paths are stored for files and folders. Previews read the originals on demand. Groups show up to four previews. Unsupported formats use file icons. Moving, renaming or deleting the originals can break a saved selection.
-- **Retention.** The limit defaults to 100 entries including pins. Choose 1–10,000 in the gear menu, above the current pin count. Duplicates are merged. The oldest unpinned items expire first. Reducing the limit prompts for confirmation before deleting entries. Clearing history keeps pins.
-- **Storage.** History is an unencrypted SQLite database at `~/Library/Application Support/ClipCove/history.db`. The app has no upload or sync feature. Thumbnails are cached in memory and macOS Quick Look may maintain its own cache. Some concealed and transient items are skipped. Pause recording before copying sensitive information since secrets are not always marked. Polling every 0.45 seconds may miss rapid changes.
+```sh
+shasum -a 256 -c SHA256SUMS.txt         # Apple silicon
+shasum -a 256 -c SHA256SUMS-x86_64.txt  # Intel
+```
 
 ## Build and test
+
 
 Use an Apple silicon or Intel Mac with Apple Command Line Tools or Xcode. The project uses Objective-C++, C++20, AppKit, ImageIO, Quick Look and system SQLite. No third-party packages are required. Run this command from the repository root.
 

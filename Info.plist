@@ -4,10 +4,10 @@
 <key>CFBundleIdentifier</key><string>app.clipcove.mac</string>
 <key>CFBundleName</key><string>ClipCove</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.0.4</string>
-<key>CFBundleVersion</key><string>5</string>
+<key>CFBundleShortVersionString</key><string>1.1.0</string>
+<key>CFBundleVersion</key><string>12</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>LSUIElement</key><true/>
-<key>NSPasteboardUsageDescription</key><string>将你复制的文字和图片保存到本机，供搜索和再次复制。</string>
+<key>NSPasteboardUsageDescription</key><string>将你复制的文字、图片和文件路径保存到本机，供搜索和再次复制。</string>
 </dict></plist>

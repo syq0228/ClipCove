@@ -39,6 +39,7 @@ struct ClipboardEntry {
     int image_height = 0;
     std::chrono::system_clock::time_point created_at{};
     bool pinned = false;
+    int previewHeight = 64;
 };
 
 // Transient clipboard content as read from or written to the clipboard, before

@@ -120,9 +120,12 @@ bool HistoryService::add(const ClipContent& content) {
         // Collapse a rapid duplicate — a re-copy of the current item, or a backend
         // that signals one clipboard change twice — into a no-op while that content
         // is still the last recorded and still present (no churn, no notification).
-        if (entry.content == last_added_ && existing.has_value()) {
+        // Identical text may have been copied with a new font or stripped of formatting.
+        if (entry.content == last_added_ && existing.has_value() &&
+            entry.kind == existing->kind && entry.kind != ClipKind::RichText) {
             return false;
         }
+        if (existing) entry.previewHeight = existing->previewHeight;
         entry.pinned = existing.has_value() && existing->pinned;
         entry.created_at = clock_.now();
         repository_.remove(entry.content); // de-dup: drop any prior copy
