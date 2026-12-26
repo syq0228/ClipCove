@@ -1,0 +1,6 @@
+Local preview resources
+KaTeX 0.16.22 (MIT) — dist/katex.min.css, katex.min.js, fonts/*.woff2.
+Marked 15.0.12 (MIT) — lib/marked.umd.js renamed marked.js.
+highlight.js 11.11.1 (BSD-3-Clause) — lib/common.js bundled as highlight.js
+using esbuild 0.25.5 --bundle --minify --platform=browser --global-name=hljs.
+Original license texts are included in this directory.

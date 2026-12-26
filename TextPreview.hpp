@@ -1,0 +1,114 @@
+#pragma once
+#import <WebKit/WebKit.h>
+
+static NSString *detectText(NSString *text,BOOL rich){
+    NSString *s=[[text substringToIndex:MIN(text.length,4096)] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    auto has=^(NSString *pattern){return [s rangeOfString:pattern options:NSRegularExpressionSearch].location!=NSNotFound;};
+    if(has(@"(?i)^(https?://|mailto:|www\\.)\\S+$"))return @"链接";
+    if(has(@"^([\\w.+-]+)@[\\w.-]+\\.[A-Za-z]{2,}$"))return @"邮箱";
+    if(has(@"^(?:\\$\\$[\\s\\S]+\\$\\$|\\$[^$]+\\$|\\\\\\[[\\s\\S]+\\\\\\]|\\\\\\([\\s\\S]+\\\\\\))$") ||
+       has(@"^\\\\(?:begin\\{|displaystyle|left\\b|mathbf|mathrm|mathbb|text\\{|vec\\b|lim\\b)") ||
+       (has(@"\\\\(?:d?frac|tfrac|sqrt|sum|int|prod|infty|alpha|beta|gamma|theta|pi|cdot|times|partial|nabla|leq|geq|pm|hat|bar|binom)\\b") && !has(@"[\\p{Han}]|^# |\\$|;\\s*$|^\\w+\\s+(?:is|the)\\b")) ||
+       has(@"^[A-Za-z0-9]+\\s*=\\s*[A-Za-z0-9]+[\\^_]\\{?\\d+\\}?$"))return @"LaTeX";
+    if(has(@"(?m)^ {0,3}(?:#{1,6}\\s|~~~|\\x60{3}|>\\s|[-*+]\\s+\\S|\\d+\\.\\s+\\S|\\|[^\\n]+\\|)") ||
+       has(@"\\*\\*[^*\\n]+\\*\\*|\\[[^\\]]+\\]\\([^)]+\\)|\\x60[^\\x60\\n]+\\x60|\\$[^$\\n]+\\$"))return @"Markdown";
+    if(([s hasPrefix:@"{"]||[s hasPrefix:@"["]) && text.length<=100000 && [NSJSONSerialization JSONObjectWithData:[text dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil])return @"JSON";
+    static NSArray *rules=@[
+        @[@"HTML",@"(?i)^<(?:!doctype|html|div|span|body|script|p|section|a|h[1-6]|table|style|ul|button)\\b"],
+        @[@"XML",@"^<\\?xml|^<[\\w:-]+[^>]*>[\\s\\S]*</[\\w:-]+>$"],
+        @[@"SQL",@"(?is)^(?:select\\s+.+\\s+from\\b|insert\\s+into\\b|update\\s+\\S+\\s+set\\b|delete\\s+from\\b|create\\s+(table|index)\\b|with\\s+\\w+\\s+as\\s*\\()"],
+        @[@"Python",@"(?m)^\\s*(?:def\\s+\\w+\\s*\\(|async def |from [\\w.]+ import |import [\\w.]+(?: as \\w+)?\\s*$|class \\w+.*:\\s*$|print\\s*\\(|if __name__|for .+ in .+:)"],
+        @[@"C++",@"#include\\s*<\\s*(?:iostream|vector|string|bits/)|\\bstd::|using namespace std|\\bcout\\s*<<"],
+        @[@"C",@"#include\\s*[<\"]|\\b(?:printf|scanf)\\s*\\(|\\bint main\\s*\\("],
+        @[@"Swift",@"\\bimport (?:SwiftUI|AppKit|UIKit|Foundation)\\b|\\b(?:struct \\w+ *: *View|func \\w+\\([^)]*\\) *(?:->|\\{))"],
+        @[@"Go",@"(?m)^package \\w+\\s*$|\\bfmt\\.Print|\\w+\\s*:=\\s*\\w+"],
+        @[@"Rust",@"\\bfn \\w+\\s*\\(|\\b(?:println|vec)!\\(|\\blet mut "],
+        @[@"Java",@"\\bpublic (?:static |final )*(?:class|void|interface) |System\\.out\\.print|import java\\."],
+        @[@"C#",@"using System[.;]|Console\\.Write|\\bnamespace \\w+\\s*\\{"],
+        @[@"TypeScript",@"\\b(?:interface|type)\\s+\\w+\\s*[={]|:\\s*(?:string|boolean|number|unknown|void)\\b"],
+        @[@"JavaScript",@"\\b(?:const|let|var)\\s+\\w+\\s*=|\\bfunction\\s*\\w*\\s*\\(|console\\.\\w+\\(|=>|\\bimport .+ from ['\"]"],
+        @[@"PHP",@"<\\?php|\\$\\w+\\s*->"],
+        @[@"Bash",@"(?m)^(?:#!.*(?:ba|z)?sh|\\$?\\s*(?:sudo|git|curl|npm|brew|pip3?|cd|ls|echo|export|chmod|docker|bash|python3?)\\s+\\S)"],
+        @[@"CSS",@"[.#\\w-]+\\s*\\{\\s*[\\w-]+\\s*:\\s*[^}]+\\}"],
+        @[@"YAML",@"(?m)^[\\w-]+:\\s*[^\\n]*\\n\\s*[\\w-]+:\\s"],
+        @[@"Ruby",@"(?m)^\\s*(?:require ['\"]|puts |def \\w+\\s*$)"]
+    ];
+    for(NSArray *rule in rules)if(has(rule[1]))return rule[0];
+    return rich?@"富文本":@"文本";
+}
+static NSString *syntaxName(NSString *name){
+    if([name isEqual:@"C++"])return @"cpp";
+    if([name isEqual:@"C#"])return @"csharp";
+    if([name isEqual:@"HTML"])return @"xml";
+    return name;
+}
+
+@interface TextRenderJob:NSObject
+@property(nonatomic,weak) NSTextField *label;
+@property(nonatomic,weak) NSImageView *target;
+@property(nonatomic,copy) NSArray *key;
+@end
+@implementation TextRenderJob
+@end
+
+// One offline renderer serves the visible cards. The panel itself contains
+// native, noninteractive snapshots, so row selection and dragging stay native.
+@interface TextRenderer:NSObject<WKNavigationDelegate>
+@property(nonatomic,strong) WKWebView *web;
+@property(nonatomic,strong) NSMutableArray<TextRenderJob*> *jobs;
+@property(nonatomic,strong) NSCache *images;
+@property(nonatomic) BOOL busy,ready;
+@end
+@implementation TextRenderer
+-(instancetype)init{
+    if((self=[super init])){
+        _jobs=[NSMutableArray array];_images=[NSCache new];_images.countLimit=48;_images.totalCostLimit=24000000;
+        WKWebViewConfiguration *config=[WKWebViewConfiguration new];
+        config.websiteDataStore=WKWebsiteDataStore.nonPersistentDataStore;
+        _web=[[WKWebView alloc]initWithFrame:NSMakeRect(0,0,1200,480) configuration:config];
+        _web.navigationDelegate=self;
+        _web.underPageBackgroundColor=NSColor.clearColor;
+        if([_web respondsToSelector:NSSelectorFromString(@"_setDrawsBackground:")])[_web setValue:@NO forKey:@"drawsBackground"];
+        NSURL *base=[NSBundle.mainBundle.resourceURL URLByAppendingPathComponent:@"Preview"];
+        [_web loadFileURL:[base URLByAppendingPathComponent:@"index.html"] allowingReadAccessToURL:base];
+    }
+    return self;
+}
+-(void)webView:(WKWebView*)view didFinishNavigation:(WKNavigation*)navigation{self.ready=YES;[self pump];}
+-(void)webViewWebContentProcessDidTerminate:(WKWebView*)view{self.ready=NO;[view reload];}
+-(void)finish:(TextRenderJob*)job image:(NSImage*)img{
+    if(img && job.target){
+        [self.images setObject:img forKey:job.key cost:img.size.width*img.size.height*16];
+        job.target.image=img;job.label.hidden=YES;
+    }
+    self.busy=NO;[self pump];
+}
+-(void)pump{
+    if(!self.ready || self.busy)return;
+    while(self.jobs.count && !self.jobs.firstObject.target)[self.jobs removeObjectAtIndex:0];
+    if(!self.jobs.count)return;
+    TextRenderJob *job=self.jobs.firstObject;[self.jobs removeObjectAtIndex:0];self.busy=YES;
+    NSArray *k=job.key;
+    NSDictionary *args=@{@"src":k[0],@"kind":k[1],@"w":k[2],@"h":k[3],@"dark":k[4]};
+    [self.web callAsyncJavaScript:@"return await render(src,kind,w,h,dark)" arguments:args inFrame:nil inContentWorld:WKContentWorld.pageWorld completionHandler:^(id ok,NSError *err){
+        if(err || ![ok boolValue] || !job.target){[self finish:job image:nil];return;}
+        WKSnapshotConfiguration *cfg=[WKSnapshotConfiguration new];
+        cfg.rect=NSMakeRect(0,0,[k[2] doubleValue],[k[3] doubleValue]);
+        [self.web takeSnapshotWithConfiguration:cfg completionHandler:^(NSImage *img,NSError *error){
+            [self finish:job image:img];
+        }];
+    }];
+}
+-(void)render:(NSString*)src kind:(NSString*)kind label:(NSTextField*)label dark:(BOOL)dark{
+    NSImageView *target=[[NSImageView alloc]initWithFrame:label.frame];
+    target.imageScaling=NSImageScaleProportionallyUpOrDown;
+    target.autoresizingMask=NSViewWidthSizable;
+    [label.superview addSubview:target];
+    NSArray *key=@[src,syntaxName(kind),@(floor(NSWidth(label.frame))),@(floor(NSHeight(label.frame))),@(dark)];
+    NSImage *img=[self.images objectForKey:key];
+    if(img){target.image=img;label.hidden=YES;return;}
+    TextRenderJob *job=[TextRenderJob new];job.label=label;job.target=target;job.key=key;
+    if(self.jobs.count>=64)[self.jobs removeObjectAtIndex:0];
+    [self.jobs addObject:job];[self pump];
+}
+@end

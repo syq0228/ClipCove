@@ -125,7 +125,11 @@ bool HistoryService::add(const ClipContent& content) {
             entry.kind == existing->kind && entry.kind != ClipKind::RichText) {
             return false;
         }
-        if (existing) entry.previewHeight = existing->previewHeight;
+        if (existing) {
+            entry.previewHeight = existing->previewHeight;
+            entry.gridWidth = existing->gridWidth;
+            entry.gridColumns = existing->gridColumns;
+        }
         entry.pinned = existing.has_value() && existing->pinned;
         entry.created_at = clock_.now();
         repository_.remove(entry.content); // de-dup: drop any prior copy

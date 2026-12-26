@@ -40,6 +40,7 @@ struct ClipboardEntry {
     std::chrono::system_clock::time_point created_at{};
     bool pinned = false;
     int previewHeight = 64;
+    int gridWidth = 0, gridColumns = 0, gridPage = 0;
 };
 
 // Transient clipboard content as read from or written to the clipboard, before

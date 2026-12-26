@@ -22,6 +22,7 @@ for n in 16 32 128 256 512; do
   done
 done
 iconutil -c icns "$icons" -o "$d/Resources/AppIcon.icns"
+cp -R Preview "$d/Resources/"
 cp LICENSE "$d/Resources/"
 cp Info.plist "$d/"
 # Prefer the matching stable SDK on systems with multiple CLT SDKs installed.
@@ -29,7 +30,7 @@ if [[ -z "${SDKROOT:-}" && "$(xcode-select -p)" == /Library/Developer/CommandLin
   export SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk
 fi
 xcrun clang++ -arch "$arch" -mmacosx-version-min=14.0 -std=c++20 -O2 -fobjc-arc -Isrc main.mm src/core/*.cpp \
-  -framework Cocoa -framework ImageIO -framework QuickLookThumbnailing -framework Carbon \
+  -framework Cocoa -framework WebKit -framework ImageIO -framework QuickLookThumbnailing -framework Carbon \
   -framework ServiceManagement -lsqlite3 -o "$d/MacOS/ClipCove"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"

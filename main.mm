@@ -5,7 +5,9 @@
 #import <ServiceManagement/ServiceManagement.h>
 #include <sys/stat.h>
 #include "Store.hpp"
+#include "core/Hash.hpp"
 #include "RichPreview.hpp"
+#include "TextPreview.hpp"
 #include "Updates.hpp"
 #include <memory>
 #include <cassert>
@@ -36,6 +38,19 @@ static NSArray<NSString*> *pathsFor(const ClipboardEntry &e){
 }
 static BOOL imagePath(NSString *path){
     return [@[@"png",@"jpeg",@"jpg",@"heic",@"heif",@"gif",@"bmp",@"tif",@"tiff",@"webp",@"avif",@"svg"] containsObject:path.pathExtension.lowercaseString];
+}
+static NSString *localImageSource(NSPasteboard *board){
+    for(NSString *type in @[NSPasteboardTypeURL,NSPasteboardTypeString]){
+        NSString *value=[board stringForType:type];
+        if(!value.length || value.length>4096 || [value rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location!=NSNotFound)continue;
+        NSString *path=nil;
+        if([value hasPrefix:@"file://"]){
+            NSURL *url=[NSURL URLWithString:value];
+            if(url.isFileURL && (!url.host.length || [url.host isEqual:@"localhost"]))path=url.path;
+        }else if([value hasPrefix:@"/"] && ![value hasPrefix:@"//"])path=value;
+        if(path.isAbsolutePath && imagePath(path) && [path rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location==NSNotFound)return path;
+    }
+    return nil;
 }
 static bool readImage(NSPasteboard *board,ClipContent &c){
     NSArray *types=board.types;
@@ -177,9 +192,14 @@ static NSImageView *tile(NSRect r){
 @end
 
 @interface PreviewTable : NSTableView
+@property(nonatomic,copy) NSMenu *(^fileMenu)(NSEvent*);
 @property(nonatomic,copy) void (^resizeItem)(NSInteger,NSInteger,BOOL);
 @end
 @implementation PreviewTable
+-(NSMenu*)menuForEvent:(NSEvent*)event{
+    NSMenu *menu=self.fileMenu?self.fileMenu(event):nil;
+    return menu ?: [super menuForEvent:event];
+}
 -(void)mouseDown:(NSEvent*)event{
     NSPoint point=[self convertPoint:event.locationInWindow fromView:nil];
     NSInteger row=[self rowAtPoint:point];
@@ -188,7 +208,7 @@ static NSImageView *tile(NSRect r){
     if(point.y<NSMaxY(cell)-9 || point.y>NSMaxY(cell)){
         [super mouseDown:event];return;
     }
-    if(event.clickCount>=2){self.resizeItem(row,64,YES);return;}
+    if(event.clickCount>=2){self.resizeItem(row,-1,YES);return;}
     CGFloat start=event.locationInWindow.y, height=NSHeight(cell);
     [NSCursor.resizeUpDownCursor push];
     while(true){
@@ -221,7 +241,10 @@ static NSImageView *tile(NSRect r){
     NSInteger last;
     EventHotKeyRef hot;
     BOOL modal,paused,failed;
+    NSURL *imageCache;
+    NSMutableSet<NSString*> *cachedKeys;
     NSCache *thumbs,*styledClips;
+    TextRenderer *renderer;
     NSOperationQueue *previewQueue;
 }
 -(void)toggle;
@@ -292,12 +315,15 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
             if(rtf.length || !c.html.empty())c.kind=ClipKind::RichText;
         }else rtf=nil;
     }
+    NSString *origin=c.kind==ClipKind::Image?localImageSource(pb):nil;
     if(last!=pb.changeCount||c.text.size()+c.html.size()>4000000)return;
     try{
         Query(store->db,"BEGIN IMMEDIATE").step();
         bool added=history->add(c);
+        if(c.kind==ClipKind::Image)store->setSource(content_hash(c.image),origin);
         if(added && rtf.length)store->saveRTF(c.text,rtf);
         Query(store->db,"COMMIT").step();
+        if(added)[self pruneImageCache];
         if(added && !c.text.empty())[styledClips removeObjectForKey:str(c.text)];
         if(added&&win.visible)[self refresh];
     }catch(...){sqlite3_exec(store->db,"ROLLBACK",nullptr,nullptr,nullptr);[self fail];}
@@ -351,7 +377,10 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
     rows.clear();
     try{
         for(auto &e:history->entries())
-            if(!search.stringValue.length||[titleFor(e) localizedCaseInsensitiveContainsString:search.stringValue])rows.push_back(std::move(e));
+            if(!search.stringValue.length||[titleFor(e) localizedCaseInsensitiveContainsString:search.stringValue]){
+                if(e.kind==ClipKind::Files && e.previewHeight<150 && pathsFor(e).count>1)e.previewHeight=210;
+                rows.push_back(std::move(e));
+            }
     }catch(...){[self fail];return;}
     empty.hidden=!rows.empty();
     empty.stringValue=search.stringValue.length?@"没有匹配的记录":(paused?@"已暂停记录":@"复制文字、图片或文件后，记录会显示在这里");
@@ -423,7 +452,9 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
 }
 -(void)resizePreview:(NSInteger)i height:(NSInteger)requested save:(BOOL)save{
     if(i<0 || i>=(NSInteger)rows.size())return;
-    int height=(int)MIN(480,MAX(48,requested));
+    BOOL group=rows[i].kind==ClipKind::Files && pathsFor(rows[i]).count>1;
+    int height=(int)MIN(480,MAX(group?150:48,requested));
+    if(requested==-1)height=group?210:64;
     if(rows[i].previewHeight!=height){
         rows[i].previewHeight=height;
         NSIndexSet *index=[NSIndexSet indexSetWithIndex:i];
@@ -437,6 +468,153 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
         try{store->setHeight(rows[i].content,height);}catch(...){[self fail];}
     }
 }
+-(void)reloadGroup:(NSInteger)i{
+    [table reloadDataForRowIndexes:[NSIndexSet indexSetWithIndex:i] columnIndexes:[NSIndexSet indexSetWithIndex:0]];
+}
+-(void)pageFiles:(NSButton*)sender{
+    NSInteger i=[table rowForView:sender];
+    if(i<0 || i>=(NSInteger)rows.size())return;
+    rows[i].gridPage=MAX(0,rows[i].gridPage+(int)sender.tag);
+    [self reloadGroup:i];
+}
+-(void)configureGroup:(NSMenuItem*)sender{
+    for(NSInteger i=0;i<(NSInteger)rows.size();i++){
+        auto &e=rows[i];
+        if(e.kind!=ClipKind::Files || ![pathsFor(e) isEqual:sender.representedObject])continue;
+        int width=e.gridWidth,columns=e.gridColumns;
+        if(sender.tag<0)width=(int)-sender.tag-1;
+        else columns=(int)sender.tag;
+        try{store->setGrid(e.content,width,columns);}catch(...){[self fail];return;}
+        e.gridWidth=width;e.gridColumns=columns;e.gridPage=0;
+        if(e.previewHeight<150)[self resizePreview:i height:210 save:YES];
+        else [self reloadGroup:i];
+        return;
+    }
+}
+-(void)revealFiles:(NSMenuItem*)item{
+    NSMutableArray<NSURL*> *urls=[NSMutableArray array];
+    for(NSString *path in item.representedObject){
+        if([NSFileManager.defaultManager fileExistsAtPath:path])[urls addObject:[NSURL fileURLWithPath:path]];
+    }
+    if(urls.count!=[item.representedObject count]){
+        BOOL prior=modal;modal=YES;
+        NSAlert *alert=[NSAlert new];
+        alert.messageText=@"找不到原文件或无法访问";
+        alert.informativeText=@"原文件可能已移动、改名或删除。请在访达中重新复制。";
+        [alert addButtonWithTitle:@"取消"];
+        if(urls.count)[alert addButtonWithTitle:@"显示仍可访问的文件"];
+        NSModalResponse answer=[alert runModal];modal=prior;
+        if(answer!=NSAlertSecondButtonReturn)return;
+    }
+    if(urls.count){
+        [self dismissPanel];
+        [NSWorkspace.sharedWorkspace activateFileViewerSelectingURLs:urls];
+    }
+}
+-(NSMenu*)fileMenu:(NSArray<NSString*>*)paths index:(NSInteger)index width:(int)width columns:(int)columns{
+    NSMenu *menu=[NSMenu new];
+    auto add=^(NSMenu *m,NSString *title,SEL action,id data,NSInteger tag,BOOL checked){
+        NSMenuItem *it=[m addItemWithTitle:title action:action keyEquivalent:@""];
+        it.target=self;it.representedObject=data;it.tag=tag;
+        if(checked)it.state=NSControlStateValueOn;
+        return it;
+    };
+    if(index>=0 && index<(NSInteger)paths.count){
+        NSMenuItem *one=add(menu,@"在访达中显示",@selector(revealFiles:),@[paths[index]],0,NO);
+        one.toolTip=paths[index];
+    }
+    if(paths.count>1){
+        add(menu,@"在访达中显示全部文件",@selector(revealFiles:),paths,0,NO);
+        [menu addItem:NSMenuItem.separatorItem];
+        NSMenu *sizes=[NSMenu new],*cols=[NSMenu new];
+        [menu addItemWithTitle:@"这组预览的宽度" action:nil keyEquivalent:@""].submenu=sizes;
+        for(int n:{0,200,260,320,400,520,680,900,1100})
+            add(sizes,n?[NSString stringWithFormat:@"%d pt",n]:@"铺满卡片",@selector(configureGroup:),paths,-1-n,width==n);
+        [menu addItemWithTitle:@"每行文件数" action:nil keyEquivalent:@""].submenu=cols;
+        for(int n=0;n<=12;n++)
+            add(cols,n?[NSString stringWithFormat:@"%d 列",n]:@"自动",@selector(configureGroup:),paths,n,columns==n);
+        [menu addItemWithTitle:@"调整整个面板宽度…" action:@selector(openWidth:) keyEquivalent:@""].target=self;
+    }
+    return menu;
+}
+-(void)openWidth:(id)sender{
+    BOOL prior=modal;modal=YES;[self editPreviewWidth];modal=prior;
+}
+-(NSURL*)imageLocation:(NSString*)key forceCache:(BOOL)force{
+    if(key.length!=16 || [key rangeOfCharacterFromSet:[[NSCharacterSet characterSetWithCharactersInString:@"0123456789abcdef"] invertedSet]].location!=NSNotFound)return nil;
+    NSFileManager *fm=NSFileManager.defaultManager;
+    try{
+        std::string idKey=key.UTF8String;
+        if(!force){
+            NSString *path=store->sourcePath(idKey);
+            BOOL directory=NO;
+            if(path.length && [fm fileExistsAtPath:path isDirectory:&directory] && !directory && [fm isReadableFileAtPath:path])
+                return [NSURL fileURLWithPath:path];
+        }
+        auto png=history->image(idKey);
+        if(png.empty())return nil;
+        if(![fm createDirectoryAtURL:imageCache withIntermediateDirectories:YES attributes:@{NSFilePosixPermissions:@0700} error:nil])return nil;
+        NSURL *file=[imageCache URLByAppendingPathComponent:[NSString stringWithFormat:@"ClipCove-%@.png",key]];
+        NSData *data=[NSData dataWithBytesNoCopy:png.data() length:png.size() freeWhenDone:NO];
+        if(![data writeToURL:file options:NSDataWritingAtomic error:nil])return nil;
+        [cachedKeys addObject:key];
+        return file;
+    }catch(...){return nil;}
+}
+-(void)pruneImageCache{
+    if(!cachedKeys.count)return;
+    for(NSString *key in cachedKeys.allObjects){
+        try{
+            Query q(store->db,"SELECT 1 FROM clips WHERE k=? AND kind=?");
+            q.bind(1,key.UTF8String);sqlite3_bind_int(q.s,2,int(ClipKind::Image));
+            if(q.step())continue;
+        }catch(...){return;}
+        NSURL *file=[imageCache URLByAppendingPathComponent:[NSString stringWithFormat:@"ClipCove-%@.png",key]];
+        if([NSFileManager.defaultManager removeItemAtURL:file error:nil] || ![NSFileManager.defaultManager fileExistsAtPath:file.path])
+            [cachedKeys removeObject:key];
+    }
+}
+-(void)revealImage:(NSMenuItem*)sender{
+    NSURL *url=[self imageLocation:sender.representedObject forceCache:sender.tag==1];
+    if(!url){
+        BOOL prior=modal;modal=YES;
+        NSAlert *alert=[NSAlert new];alert.messageText=@"无法显示图片";
+        alert.informativeText=@"请确认历史记录仍在，并检查本机缓存目录是否可写、磁盘空间是否充足。";
+        [alert runModal];modal=prior;return;
+    }
+    [self dismissPanel];
+    [NSWorkspace.sharedWorkspace activateFileViewerSelectingURLs:@[url]];
+}
+-(NSMenu*)imageMenu:(const ClipboardEntry&)entry{
+    NSMenu *menu=[NSMenu new];
+    NSString *key=str(entry.content), *source=nil;
+    try{source=store->sourcePath(entry.content);}catch(...){}
+    NSMenuItem *show=[menu addItemWithTitle:@"在访达中显示" action:@selector(revealImage:) keyEquivalent:@""];
+    show.target=self;show.representedObject=key;
+    show.toolTip=source ?: @"在访达中选中已保存的 PNG 图片";
+    if(source.length){
+        NSMenuItem *cached=[menu addItemWithTitle:@"在访达中显示缓存图片" action:@selector(revealImage:) keyEquivalent:@""];
+        cached.target=self;cached.tag=1;cached.representedObject=key;
+    }
+    return menu;
+}
+-(NSMenu*)menuForFileEvent:(NSEvent*)event{
+    NSInteger i=[table rowAtPoint:[table convertPoint:event.locationInWindow fromView:nil]];
+    if(i<0 || i>=(NSInteger)rows.size())return nil;
+    if(rows[i].kind==ClipKind::Image)return [self imageMenu:rows[i]];
+    if(rows[i].kind!=ClipKind::Files)return nil;
+    auto &e=rows[i];
+    NSArray *paths=pathsFor(e);
+    NSView *cell=[table viewAtColumn:0 row:i makeIfNecessary:NO];
+    NSPoint point=[cell convertPoint:event.locationInWindow fromView:nil];
+    NSInteger index=paths.count==1?0:-1;
+    for(NSView *view in cell.subviews){
+        if([view isKindOfClass:NSImageView.class] && NSPointInRect(point,view.frame)){
+            index=view.identifier.integerValue;break;
+        }
+    }
+    return [self fileMenu:paths index:index width:e.gridWidth columns:e.gridColumns];
+}
 -(NSView*)tableView:(NSTableView*)t viewForTableColumn:(NSTableColumn*)column row:(NSInteger)i{
     auto &e=rows.at(i);
     CGFloat w=column.width,h=e.previewHeight;
@@ -449,7 +627,10 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
     NSView *cell=[[NSView alloc]initWithFrame:NSMakeRect(0,0,w,h)];
     cell.wantsLayer=YES;cell.layer.cornerRadius=10;
     cell.layer.backgroundColor=[NSColor.labelColor colorWithAlphaComponent:0.055].CGColor;
-    CGFloat left=51;
+    NSString *s=titleFor(e);
+    NSString *kind=media?nil:detectText(s,e.kind==ClipKind::RichText);
+    BOOL special=!media && ![@[@"链接",@"邮箱",@"富文本",@"文本"] containsObject:kind];
+    CGFloat left=68,right=69;
     if(e.kind==ClipKind::Image){
         left=stacked?10:tw+16;
         NSImageView *im=tile(NSMakeRect(8,ty,tw,th));
@@ -472,20 +653,42 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
         left=stacked?10:tw+16;
         NSArray<NSString*> *paths=pathsFor(e);
         cell.toolTip=[paths componentsJoinedByString:@"\n"];
-        for(NSUInteger k=0;k<MIN(paths.count,4);k++){
-            NSRect frame=NSMakeRect(8,ty,tw,th);
-            if(paths.count==2)frame=NSMakeRect(8+(tw+2)*k/2,ty,(tw-2)/2,th);
-            else if(paths.count>2)frame=NSMakeRect(8+(tw+2)*(k%2)/2,ty+(th+2)*(1-k/2)/2,(tw-2)/2,(th-2)/2);
-            NSImageView *im=tile(frame);[cell addSubview:im];
-            [self previewFile:paths[k] inView:im];
+        if(paths.count>1){
+            CGFloat gridWidth=stacked && e.gridWidth?MIN(tw,(CGFloat)e.gridWidth):tw;
+            NSInteger cols=e.gridColumns ?: MAX(2,(NSInteger)floor(gridWidth/68));
+            cols=MIN((NSInteger)paths.count,MIN(cols,MAX(1,(NSInteger)floor(gridWidth/24))));
+            NSInteger lines=MIN(((NSInteger)paths.count+cols-1)/cols,MIN(6,MAX(1,(NSInteger)floor(th/38))));
+            NSInteger capacity=cols*lines,pages=((NSInteger)paths.count+capacity-1)/capacity;
+            e.gridPage=MIN(e.gridPage,(int)pages-1);
+            NSInteger start=e.gridPage*capacity;
+            CGFloat gap=3,dx=(gridWidth+gap)/cols,dy=(th+gap)/lines;
+            for(NSInteger k=0;k<capacity && start+k<(NSInteger)paths.count;k++){
+                NSInteger idx=start+k;
+                NSRect frame=NSMakeRect(8+(k%cols)*dx,ty+th-(k/cols+1)*dy+gap,dx-gap,dy-gap);
+                NSImageView *im=tile(frame);im.identifier=@(idx).stringValue;
+                im.toolTip=paths[idx];[cell addSubview:im];[self previewFile:paths[idx] inView:im];
+            }
+            if(pages>1){
+                for(int step:{-1,1}){
+                    NSButton *b=button(self,@selector(pageFiles:),step<0?@"chevron.left":@"chevron.right",
+                        step<0?@"上一页":@"下一页",NSMakeRect(w-(step<0?117:91),buttons,24,30));
+                    b.tag=step;b.enabled=step<0?e.gridPage>0:e.gridPage+1<pages;b.autoresizingMask=NSViewMinXMargin;
+                    [cell addSubview:b];
+                }
+                s=[NSString stringWithFormat:@"%d/%ld 页 · %@",e.gridPage+1,(long)pages,s];
+                right=120;
+            }
+        }else if(paths.count){
+            NSImageView *im=tile(NSMakeRect(8,ty,tw,th));im.identifier=@"0";im.toolTip=paths[0];
+            [cell addSubview:im];[self previewFile:paths[0] inView:im];
         }
     }else{
-        NSImageView *im=[[NSImageView alloc]initWithFrame:NSMakeRect(10,h-40,32,32)];
-        im.image=icon(e.kind==ClipKind::RichText?@"doc.richtext":@"doc.text");
+        NSImageView *im=[[NSImageView alloc]initWithFrame:NSMakeRect(18,h-MIN(35,h-20),28,MIN(28,h-25))];
+        NSString *symbol=@{@"LaTeX":@"function",@"Markdown":@"text.alignleft",@"链接":@"link",@"邮箱":@"envelope",@"富文本":@"doc.richtext"}[kind];
+        im.image=icon(symbol ?: (special?@"chevron.left.forwardslash.chevron.right":@"doc.text"));
         im.contentTintColor=NSColor.secondaryLabelColor;
         [cell addSubview:im];
     }
-    NSString *s=titleFor(e);
     NSRange match=search.stringValue.length?[s rangeOfString:search.stringValue options:NSCaseInsensitiveSearch]:NSMakeRange(NSNotFound,0);
     NSUInteger start=match.location!=NSNotFound&&match.location>18?match.location-18:0;
     NSRange range=[s rangeOfComposedCharacterSequencesForRange:NSMakeRange(start,MIN(1600,s.length-start))];
@@ -493,7 +696,7 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
     part=[[part componentsSeparatedByCharactersInSet:NSCharacterSet.newlineCharacterSet]componentsJoinedByString:@" "];
     CGFloat available=(stacked?55:h)-textBottom-5;
     NSTextField *l=label(@"",14);
-    l.frame=NSMakeRect(left,textBottom,w-left-69,available);
+    l.frame=NSMakeRect(left,textBottom,w-left-right,available);
     if(h>=76 && !stacked){
         l.cell.wraps=YES;l.cell.usesSingleLineMode=NO;
         l.lineBreakMode=NSLineBreakByWordWrapping;
@@ -507,11 +710,23 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
     NSRange found=[part rangeOfString:search.stringValue options:NSCaseInsensitiveSearch];
     if(found.length)[rich addAttribute:NSBackgroundColorAttributeName value:[NSColor.systemYellowColor colorWithAlphaComponent:0.45] range:found];
     l.attributedStringValue=rich;[cell addSubview:l];
+    if(!media){
+        NSTextField *type=label(kind,10,YES);
+        type.frame=NSMakeRect(1,MAX(7,h-51),62,14);
+        type.alignment=NSTextAlignmentCenter;
+        type.textColor=special?NSColor.systemBlueColor:NSColor.secondaryLabelColor;
+        type.toolTip=kind;[cell addSubview:type];
+        if(special && !search.stringValue.length && s.length<=24000){
+            if(!renderer)renderer=[TextRenderer new];
+            BOOL dark=[[win.effectiveAppearance bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua,NSAppearanceNameDarkAqua]] isEqual:NSAppearanceNameDarkAqua];
+            [renderer render:s kind:kind label:l dark:dark];
+        }
+    }
     double tm=std::chrono::duration<double>(e.created_at.time_since_epoch()).count();
     NSString *date=[NSDateFormatter localizedStringFromDate:[NSDate dateWithTimeIntervalSince1970:tm] dateStyle:NSDateFormatterShortStyle timeStyle:NSDateFormatterShortStyle];
     NSTextField *sub=label(e.pinned?[@"已置顶  ·  " stringByAppendingString:date]:date,11);
     sub.textColor=e.pinned?NSColor.systemPinkColor:NSColor.secondaryLabelColor;
-    sub.hidden=h<60;sub.frame=NSMakeRect(left,9,w-left-69,17);[cell addSubview:sub];
+    sub.hidden=h<60;sub.frame=NSMakeRect(left,9,w-left-right,17);[cell addSubview:sub];
     NSButton *pin=button(self,@selector(pin:),e.pinned?@"pin.fill":@"pin",e.pinned?@"取消置顶":@"置顶",NSMakeRect(w-63,buttons,28,30));
     pin.contentTintColor=e.pinned?NSColor.systemPinkColor:NSColor.secondaryLabelColor;
     pin.autoresizingMask=NSViewMinXMargin;
@@ -529,7 +744,7 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
 -(void)change:(NSInteger)i pin:(BOOL)pin{
     if(i<0||i>=rows.size())return;
     auto key=rows[i].content;
-    try{if(pin)history->toggle_pin(key);else {history->remove(key);[styledClips removeObjectForKey:str(key)];}}
+    try{if(pin)history->toggle_pin(key);else {history->remove(key);[self pruneImageCache];[styledClips removeObjectForKey:str(key)];}}
     catch(...){[self fail];return;}
     [self refresh];
     if(pin)for(int j=0;j<rows.size();j++)if(rows[j].content==key)i=j;
@@ -542,7 +757,7 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
     NSAlert *a=[NSAlert new];a.messageText=@"清空未置顶的记录？";a.informativeText=@"置顶内容和系统剪贴板将保留。";
     [a addButtonWithTitle:@"取消"];[a addButtonWithTitle:@"清空"];
     if([a runModal]==NSAlertSecondButtonReturn){
-        try{history->clear_unpinned();[thumbs removeAllObjects];[styledClips removeAllObjects];[self refresh];}catch(...){[self fail];}
+        try{history->clear_unpinned();[self pruneImageCache];[thumbs removeAllObjects];[styledClips removeAllObjects];[self refresh];}catch(...){[self fail];}
     }
     modal=NO;
 }
@@ -608,8 +823,8 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
     CGFloat width=MIN(NSWidth(area),previewWidth+2*sideInset);
     BOOL changed=NSWidth(win.frame)!=width;
     if(changed)win.minSize=NSMakeSize(0,minimum);
-    win.maxSize=NSMakeSize(width,maximum);
-    win.minSize=NSMakeSize(width,minimum);
+    win.maxSize=NSMakeSize(MIN(maxPreviewWidth+2*sideInset,NSWidth(area)),maximum);
+    win.minSize=NSMakeSize(MIN(minPreviewWidth+2*sideInset,NSWidth(area)),minimum);
     [win setFrame:NSMakeRect(NSMinX(area),NSMaxY(area)-h,width,h) display:YES];
     if(changed){
         [win.contentView layoutSubtreeIfNeeded];
@@ -620,6 +835,11 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
 -(void)windowDidEndLiveResize:(NSNotification *)note{
     if(note.object!=win || testing)return;
     NSScreen *screen=win.screen ?: NSScreen.mainScreen;
+    int width=checkedWidth(lround(NSWidth(win.frame)-2*sideInset));
+    if(width && width!=previewWidth && NSWidth(win.frame)!=MIN(NSWidth(screen.visibleFrame),previewWidth+2*sideInset)){
+        previewWidth=width;[prefs setInteger:width forKey:@"previewWidth"];
+        [table sizeLastColumnToFit];[table reloadData];
+    }
     CGFloat height=NSHeight(win.frame);
     if(height>=NSHeight(screen.visibleFrame)-0.5)[prefs removeObjectForKey:@"panelHeight"];
     else [prefs setDouble:height forKey:@"panelHeight"];
@@ -740,6 +960,7 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
             Query(store->db,"BEGIN IMMEDIATE").step();
             history->set_limit(n);
             Query(store->db,"COMMIT").step();
+            [self pruneImageCache];
             [prefs setInteger:n forKey:@"historyLimit"];
             [thumbs removeAllObjects];[styledClips removeAllObjects];
         }catch(...){sqlite3_exec(store->db,"ROLLBACK",nullptr,nullptr,nullptr);[self fail];}
@@ -873,6 +1094,7 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
 
     PreviewTable *list=[[PreviewTable alloc]initWithFrame:sc.bounds];
     __weak App *owner=self;
+    list.fileMenu=^NSMenu*(NSEvent *event){return [owner menuForFileEvent:event];};
     list.resizeItem=^(NSInteger i,NSInteger height,BOOL save){[owner resizePreview:i height:height save:save];};
     table=list;table.headerView=nil;
     table.style=NSTableViewStylePlain;table.backgroundColor=NSColor.clearColor;
@@ -921,13 +1143,23 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
     thumbs=[NSCache new];thumbs.countLimit=32;
     previewQueue=[NSOperationQueue new];previewQueue.maxConcurrentOperationCount=2;
     previewQueue.qualityOfService=NSQualityOfServiceUserInitiated;
-    if(testing){[self test];return;}
+    cachedKeys=[NSMutableSet set];
+    if(testing){
+        imageCache=[NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString]];
+        [self test];return;
+    }
+    imageCache=[[NSFileManager.defaultManager URLsForDirectory:NSCachesDirectory inDomains:NSUserDomainMask].firstObject URLByAppendingPathComponent:@"app.clipcove.mac/Images"];
+    for(NSString *name in [NSFileManager.defaultManager contentsOfDirectoryAtPath:imageCache.path error:nil]){
+        if([name rangeOfString:@"^ClipCove-[0-9a-f]{16}[.]png$" options:NSRegularExpressionSearch].location!=NSNotFound)
+            [cachedKeys addObject:[name substringWithRange:NSMakeRange(9,16)]];
+    }
     NSString *folder=[NSHomeDirectory() stringByAppendingPathComponent:@"Library/Application Support/ClipCove"];
     if(![NSFileManager.defaultManager createDirectoryAtPath:folder withIntermediateDirectories:YES attributes:@{NSFilePosixPermissions:@0700} error:nil]){[self fail];return;}
     try{
         store=std::make_unique<Store>([folder stringByAppendingPathComponent:@"history.db"].fileSystemRepresentation);
         history=std::make_unique<HistoryService>(*store,clock_,savedLimit());
     }catch(...){[self fail];return;}
+    [self pruneImageCache];
     paused=[prefs boolForKey:@"paused"];
     pb=NSPasteboard.generalPasteboard;last=pb.changeCount;
     [self buildWindow];
@@ -952,6 +1184,32 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
     });
 }
 -(void)test{
+    NSArray *samples=@[@[@"$$\\frac{1}{2} + \\sqrt{x}$$",@"LaTeX"],@[@"# 一级标题\n- **列表**",@"Markdown"],@[@"def add(x):\n    return x + 1",@"Python"],@[@"const x = 1;",@"JavaScript"],@[@"普通文本",@"文本"],@[@"https://github.com",@"链接"],@[@"SELECT id FROM clips",@"SQL"],@[@"{\"a\":1}",@"JSON"],@[@"#include <iostream>",@"C++"]];
+    for(NSArray *pair in samples)assert([detectText(pair[0],NO) isEqual:pair[1]]);
+    renderer=[TextRenderer new];
+    NSView *cards=[[NSView alloc]initWithFrame:NSMakeRect(0,0,300,320)];
+    for(int i=0;i<3;i++){
+        NSTextField *field=label(@"",14);
+        field.frame=NSMakeRect(0,i*90,285,80);[cards addSubview:field];
+        [renderer render:samples[i][0] kind:samples[i][1] label:field dark:i==1];
+    }
+    NSDate *timeout=[NSDate dateWithTimeIntervalSinceNow:12];
+    while((renderer.busy||renderer.jobs.count) && timeout.timeIntervalSinceNow>0)
+        [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+    for(int i=0;i<3;i++){
+        NSImageView *snapshot=(NSImageView*)cards.subviews[2*i+1];
+        printf("Rendered %d: %.0f x %.0f\n",i,snapshot.image.size.width,snapshot.image.size.height);
+        assert(snapshot.image && cards.subviews[2*i].hidden);
+        NSBitmapImageRep *pixels=[NSBitmapImageRep imageRepWithData:snapshot.image.TIFFRepresentation];
+        NSUInteger ink=0,clear=0,colored=0;
+        for(int y=0;y<pixels.pixelsHigh;y+=2)for(int x=0;x<pixels.pixelsWide;x+=2){
+            NSColor *c=[[pixels colorAtX:x y:y] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+            if(c.alphaComponent<0.05)clear++;
+            else if(c.alphaComponent>0.3){ink++;if(fabs(c.redComponent-c.blueComponent)>0.1)colored++;}
+        }
+        printf("Ink %lu clear %lu colored %lu\n",ink,clear,colored);
+        assert(ink>15 && clear>100 && (i!=2 || colored>5));
+    }
     NSString *suiteName=NSUUID.UUID.UUIDString;
     NSUserDefaults *permissions=[[NSUserDefaults alloc]initWithSuiteName:suiteName];
     assert(claimFirstPermissionCheck(permissions));
@@ -971,6 +1229,11 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
     store=std::make_unique<Store>(testDB.fileSystemRepresentation);
     history=std::make_unique<HistoryService>(*store,clock_,defaultLimit);
     auto copy=^(NSString *s){[self->pb clearContents];[self->pb setString:s forType:NSPasteboardTypeString];[self capture];};
+    for(NSArray *pair in samples){
+        copy(pair[0]);assert([self restore:history->entries().front()]);
+        assert([[pb stringForType:NSPasteboardTypeString] isEqual:pair[0]]);
+    }
+    history->clear_unpinned();
     copy(@"  ");assert(history->entries().empty());
     copy(@"Hello 中文");copy(@"Hello 中文");assert(history->entries().size()==1);
     history->toggle_pin("Hello 中文");
@@ -1040,7 +1303,29 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
     NSData *jpeg=[bmp representationUsingType:NSBitmapImageFileTypeJPEG properties:@{}];
     [pb clearContents];[pb setString:@"image caption" forType:NSPasteboardTypeString];[pb setData:jpeg forType:@"public.jpeg"];[self capture];
     assert(history->entries()[1].kind==ClipKind::Image && history->entries().size()==4);
-    history->remove(history->entries()[1].content);
+    auto captured=history->entries()[1];
+    NSString *key=str(captured.content);
+    NSInteger generation=pb.changeCount;
+    NSMenuItem *show=[self imageMenu:captured].itemArray.firstObject;
+    assert(show.action==@selector(revealImage:) && [show.representedObject isEqual:key]);
+    NSURL *cache=[self imageLocation:key forceCache:NO];
+    assert(cache && [[NSData dataWithContentsOfURL:cache] isEqual:[self imageData:captured]]);
+    assert(generation==pb.changeCount);
+    NSString *local=[testDB stringByAppendingString:@" 本地原图.jpg"];
+    assert([jpeg writeToFile:local atomically:YES]);
+    [pb clearContents];[pb setData:jpeg forType:@"public.jpeg"];
+    [pb setString:[NSURL fileURLWithPath:local].absoluteString forType:NSPasteboardTypeURL];[self capture];
+    assert([[[self imageLocation:key forceCache:NO] path] isEqual:local]);
+    assert([[self imageLocation:key forceCache:YES] isEqual:cache]);
+    [NSFileManager.defaultManager removeItemAtPath:local error:nil];
+    [NSFileManager.defaultManager removeItemAtURL:cache error:nil];
+    assert([[self imageLocation:key forceCache:NO] isEqual:cache] && [NSFileManager.defaultManager fileExistsAtPath:cache.path]);
+    [pb clearContents];[pb setData:jpeg forType:@"public.jpeg"];[pb setString:@"https://example.org/a.jpg" forType:NSPasteboardTypeURL];[self capture];
+    assert(!store->sourcePath(captured.content));
+    history->remove(captured.content);[self pruneImageCache];
+    assert(![NSFileManager.defaultManager fileExistsAtPath:cache.path]);
+    [NSFileManager.defaultManager removeItemAtURL:imageCache error:nil];
+    puts("PASS: local image URL, pixel-only cache, missing source fallback, cache recreation, cleanup");
     NSString *pic=[testDB stringByAppendingString:@" 测试.jpg"];
     assert([jpeg writeToFile:pic atomically:YES]);
     NSURL *picURL=[NSURL fileURLWithPath:pic];
@@ -1067,10 +1352,14 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
     [self refresh];
     NSImageView *photoView=tile(NSMakeRect(0,0,80,56)),*pdfView=tile(NSMakeRect(0,0,80,56));
     [self previewFile:pic inView:photoView];[self previewFile:document inView:pdfView];
+    [table scrollRowToVisible:4];
+    [win.contentView layoutSubtreeIfNeeded];
+    NSView * __attribute__((objc_precise_lifetime)) imageCard=[table viewAtColumn:0 row:4 makeIfNecessary:YES];
+    assert(imageCard && rows[4].kind==ClipKind::Image);
     NSDate *deadline=[NSDate dateWithTimeIntervalSinceNow:6];
     while((!photoView.tag||!pdfView.tag||![thumbs objectForKey:str(rows[4].content)])&&deadline.timeIntervalSinceNow>0)
         [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
-    assert(photoView.tag && photoView.image && pdfView.image);
+    assert(photoView.tag && photoView.image && pdfView.image && [thumbs objectForKey:str(rows[4].content)]);
     printf("JPEG preview %ld, PDF preview %ld, clipboard thumbnail %d\n",(long)photoView.tag,(long)pdfView.tag,[thumbs objectForKey:str(rows[4].content)]!=nil);
     for(NSInteger index : {1,4}){
         [self resizePreview:index height:220 save:YES];
@@ -1080,6 +1369,54 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
         assert(NSWidth(expanded.subviews.firstObject.frame)>350 && NSHeight(expanded.subviews.firstObject.frame)>150);
         [self resizePreview:index height:64 save:YES];
     }
+    // Exercise actual Finder-style file URLs without opening windows in Finder.
+    NSMutableArray<NSURL*> *many=[NSMutableArray array];
+    for(int j=0;j<17;j++){
+        NSString *path=[testDB stringByAppendingFormat:@"-%d.jpg",j];
+        assert([jpeg writeToFile:path atomically:YES]);
+        [many addObject:[NSURL fileURLWithPath:path]];
+    }
+    [pb clearContents];assert([pb writeObjects:many]);[self capture];[self refresh];
+    assert(rows[1].previewHeight==210 && pathsFor(rows[1]).count==17);
+    [win orderFrontRegardless];[table scrollRowToVisible:1];[win.contentView layoutSubtreeIfNeeded];
+    auto currentCell=[&](){return [table viewAtColumn:0 row:1 makeIfNecessary:YES];};
+    auto thumbnail=[&](int index)->NSImageView*{
+        for(NSView *view in currentCell().subviews)
+            if([view isKindOfClass:NSImageView.class] && view.identifier.integerValue==index)return (NSImageView*)view;
+        return nil;
+    };
+    auto context=[&](int index){
+        NSImageView *tileView=thumbnail(index);assert(tileView);
+        NSPoint point=[tileView convertPoint:NSMakePoint(5,5) toView:nil];
+        NSEvent *event=[NSEvent mouseEventWithType:NSEventTypeRightMouseDown location:point modifierFlags:0
+            timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:win.windowNumber context:nil eventNumber:0 clickCount:1 pressure:1];
+        NSMenu *menu=[table menuForEvent:event];
+        assert([menu.itemArray.firstObject.representedObject isEqual:@[many[index].path]]);
+        assert([menu.itemArray[1].representedObject count]==17);
+        return menu;
+    };
+    assert(thumbnail(5));
+    NSMenu *menu=context(5);
+    NSInteger originalCount=pb.changeCount;
+    assert([menu.itemArray.firstObject action]==@selector(revealFiles:));
+    assert([menu.itemArray.firstObject target]==self);
+    assert(originalCount==pb.changeCount);
+    [self configureGroup:[[menu itemWithTitle:@"每行文件数"].submenu itemWithTitle:@"3 列"]];
+    [self configureGroup:[[menu itemWithTitle:@"这组预览的宽度"].submenu itemWithTitle:@"260 pt"]];
+    [win.contentView layoutSubtreeIfNeeded];
+    assert(rows[1].gridWidth==260 && rows[1].gridColumns==3);
+    assert(thumbnail(11) && !thumbnail(12));
+    NSButton *forward=nil;
+    for(NSView *v in currentCell().subviews)if([v isKindOfClass:NSButton.class] && v.tag==1)forward=(NSButton*)v;
+    assert(forward);[self pageFiles:forward];[win.contentView layoutSubtreeIfNeeded];
+    assert(!thumbnail(0) && thumbnail(16));context(16);
+    [self refresh];assert(rows[1].gridWidth==260 && rows[1].gridColumns==3);
+    assert([self restore:rows[1]]);
+    assert([pb readObjectsForClasses:@[NSURL.class] options:@{NSPasteboardURLReadingFileURLsOnlyKey:@YES}].count==17);
+    history->remove(rows[1].content);
+    for(NSURL *url in many)[NSFileManager.defaultManager removeItemAtURL:url error:nil];
+    [win orderOut:nil];
+    puts("PASS: 17 files, individual Finder targets, group reveal, saved width/columns, paging, restore all");
     [NSFileManager.defaultManager removeItemAtPath:document error:nil];
     history->remove(pdf.content);
     [NSFileManager.defaultManager removeItemAtPath:pic error:nil];

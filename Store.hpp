@@ -31,6 +31,28 @@ struct Store final: HistoryRepository {
         Query(db,"CREATE TABLE IF NOT EXISTS clip_heights(k TEXT PRIMARY KEY, points INTEGER NOT NULL)").step();
         Query(db,"CREATE TRIGGER IF NOT EXISTS clip_height_cleanup AFTER DELETE ON clips "
                  "BEGIN DELETE FROM clip_heights WHERE k=OLD.k; END").step();
+        Query(db,"CREATE TABLE IF NOT EXISTS clip_grid(k TEXT PRIMARY KEY, grid_w INTEGER, grid_cols INTEGER)").step();
+        Query(db,"CREATE TRIGGER IF NOT EXISTS clip_grid_cleanup AFTER DELETE ON clips "
+                 "BEGIN DELETE FROM clip_grid WHERE k=OLD.k; END").step();
+        Query(db,"CREATE TABLE IF NOT EXISTS image_sources(k TEXT PRIMARY KEY, path TEXT NOT NULL)").step();
+        Query(db,"CREATE TRIGGER IF NOT EXISTS image_sources_cleanup AFTER DELETE ON clips "
+                 "BEGIN DELETE FROM image_sources WHERE k=OLD.k; END").step();
+    }
+    NSString *sourcePath(const std::string &key){
+        Query q(db,"SELECT path FROM image_sources WHERE k=?");q.bind(1,key);
+        if(!q.step())return nil;
+        return [NSString stringWithUTF8String:q.text(0).c_str()];
+    }
+    void setSource(const std::string &key,NSString *path){
+        if(!path.length){
+            Query q(db,"DELETE FROM image_sources WHERE k=?");q.bind(1,key);q.step();return;
+        }
+        Query q(db,"INSERT OR REPLACE INTO image_sources SELECT k,? FROM clips WHERE k=? AND kind=?");
+        q.bind(1,path.UTF8String);q.bind(2,key);sqlite3_bind_int(q.s,3,int(ClipKind::Image));q.step();
+    }
+    void setGrid(const std::string &key,int width,int columns){
+        Query q(db,"INSERT OR REPLACE INTO clip_grid SELECT k,?,? FROM clips WHERE k=?");
+        sqlite3_bind_int(q.s,1,width);sqlite3_bind_int(q.s,2,columns);q.bind(3,key);q.step();
     }
     void setHeight(const std::string &key, int points){
         if(points==64){
@@ -58,6 +80,7 @@ struct Store final: HistoryRepository {
         sqlite3_bind_int(q.s,4,e.image_width);sqlite3_bind_int(q.s,5,e.image_height);
         sqlite3_bind_double(q.s,6,std::chrono::duration<double>(e.created_at.time_since_epoch()).count());
         sqlite3_bind_int(q.s,7,e.pinned);sqlite3_bind_int(q.s,8,int(e.kind));q.step();
+        if(e.gridWidth || e.gridColumns)setGrid(e.content,e.gridWidth,e.gridColumns);
         if(e.previewHeight!=64)setHeight(e.content,e.previewHeight);
     }
     void remove(const std::string &key) override {
@@ -68,7 +91,7 @@ struct Store final: HistoryRepository {
     }
     void clear_unpinned() override {Query(db,"DELETE FROM clips WHERE pin=0").step();}
     std::vector<ClipboardEntry> all() const override {
-        Query q(db,"SELECT k,html,w,h,tm,pin,kind,COALESCE(points,64) FROM clips LEFT JOIN clip_heights USING(k) ORDER BY tm DESC");
+        Query q(db,"SELECT k,html,w,h,tm,pin,kind,COALESCE(points,64),grid_w,grid_cols FROM clips LEFT JOIN clip_heights USING(k) LEFT JOIN clip_grid USING(k) ORDER BY tm DESC");
         std::vector<ClipboardEntry> out;
         while(q.step()){
             auto &e=out.emplace_back();
@@ -77,6 +100,7 @@ struct Store final: HistoryRepository {
             e.created_at=std::chrono::system_clock::time_point(std::chrono::microseconds((int64_t)(sqlite3_column_double(q.s,4)*1e6)));
             e.pinned=sqlite3_column_int(q.s,5);e.kind=ClipKind(sqlite3_column_int(q.s,6));
             e.previewHeight=sqlite3_column_int(q.s,7);
+            e.gridWidth=sqlite3_column_int(q.s,8);e.gridColumns=sqlite3_column_int(q.s,9);
         }
         return out;
     }

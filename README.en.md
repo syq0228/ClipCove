@@ -1,21 +1,23 @@
-<p align="center"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.0/Assets/ClipCove.png" width="108" alt="ClipCove"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.3/Assets/ClipCove.png" width="108" alt="ClipCove"></p>
 <h1 align="center">ClipCove</h1>
 <p align="center">Press <kbd>Option V</kbd> to find text, screenshots and files you copied earlier.</p>
-<p align="center"><a href="README.md">简体中文</a> · English　·　v1.1.0　·　macOS 14+　·　MIT</p>
+<p align="center"><a href="README.md">简体中文</a> · English　·　v1.1.3　·　macOS 14+　·　MIT</p>
 
 <p align="center">
-  <a href="https://github.com/syq0228/ClipCove/releases/download/v1.1.0/ClipCove-arm64.dmg"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.0/Assets/README/arm64.svg" width="154" alt="Download Apple Silicon · arm64 DMG"></a>
-  <a href="https://github.com/syq0228/ClipCove/releases/download/v1.1.0/ClipCove-x86_64.dmg"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.0/Assets/README/x86_64.svg" width="154" alt="Download Intel Mac · x86_64 DMG"></a>
+  <a href="https://github.com/syq0228/ClipCove/releases/download/v1.1.3/ClipCove-arm64.dmg"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.3/Assets/README/arm64.svg" width="154" alt="Download Apple Silicon · arm64 DMG"></a>
+  <a href="https://github.com/syq0228/ClipCove/releases/download/v1.1.3/ClipCove-x86_64.dmg"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.3/Assets/README/x86_64.svg" width="154" alt="Download Intel Mac · x86_64 DMG"></a>
 </p>
 <p align="center">
-  <a href="https://github.com/syq0228/ClipCove/releases/tag/v1.1.0">Install guide and checksums</a>　·　<a href="https://github.com/syq0228/ClipCove/releases/tag/v1.0.4">Previous release v1.0.4</a>　·　<a href="https://github.com/syq0228/ClipCove/releases">All releases</a>
+  <a href="https://github.com/syq0228/ClipCove/releases/tag/v1.1.3">Install guide and checksums</a>　·　<a href="https://github.com/syq0228/ClipCove/releases/tag/v1.1.0">Previous release v1.1.0</a>　·　<a href="https://github.com/syq0228/ClipCove/releases">All releases</a>
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.0/Assets/README/light.png" width="48%" alt="Full-height light panel with rich text, screenshots, documents and video">
-  <img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.0/Assets/README/dark.png" width="48%" alt="Full-height dark panel with a four-file grid and custom heights">
+  <img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.3/Assets/README/light.png" width="48%" alt="Full-height light panel with rich text, screenshots, documents and video">
+  <img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.3/Assets/README/dark.png" width="48%" alt="Full-height dark panel with a four-file grid and custom heights">
 </p>
-<p align="center"><sub>Light · Multiline text and thumbnails　　　 Dark · Expanded file grid</sub><br><sub>The same 18 entries in both themes. Click either screenshot to enlarge.</sub></p>
+<p align="center"><sub>Light · Multiline text and thumbnails　　　 Dark · Expanded file grid</sub><br><sub>The same 18 entries in both themes, captured in v1.1.0. Click either screenshot to enlarge.</sub></p>
+
+[Preview types](#offline-text-previews) · [Original paths and cache](#reveal-the-original-in-finder) · [Shortcuts](#keyboard-shortcuts)
 
 ## Find and reuse a clip
 
@@ -37,6 +39,27 @@ Open  → **About This Mac**. Choose Apple Silicon for M-series chips or Inte
 
 ## Captured content and previews
 
+### Offline text previews
+
+Copy a snippet and press **Option-V**. The label under the icon shows the detected type. Drag the bottom grip to expand the card. Return restores the original content, including formula source, Markdown markers, line breaks and indentation.
+
+| Detected type | Preview | Examples and behavior |
+| --- | --- | --- |
+| LaTeX | Typeset math | `$$\frac{a}{b}+\sqrt{x}$$` shows a fraction and a radical. Common scripts, sums and integrals are supported |
+| Markdown | Headings, bold, lists, tables and code blocks | Try `## Plan` and `**important**`. Also supports quotes, inline code and some inline math |
+| Python, C, C++, Java | Syntax highlighting | Recognizes patterns like `def`, `#include`, `std::` and `System.out.println`. Monospaced text distinguishes keywords, strings and comments |
+| JavaScript, TypeScript, Swift | Syntax highlighting | Looks for declarations, arrow functions, type annotations and imports such as `import SwiftUI` |
+| HTML, CSS, XML | Markup and syntax highlighting | Highlights tags, attributes, selectors and values. HTML source differs from styled text selected on a page |
+| JSON, YAML, SQL | Structured highlighting | Detects valid JSON objects and arrays, multiline YAML mappings and statements like `SELECT … FROM`. Keeps existing indentation |
+| Rust, Go, PHP, Ruby, Bash, C# | Syntax highlighting | Examples include `fn`, `fmt.Print`, `<?php`, `puts`, `git status` and `Console.WriteLine`. Scripts are never executed |
+| Links and email addresses | Dedicated icons and labels | A standalone URL or address gets a label. Restoring it does not open a site or send email |
+| Rich text | Font and style preview | Uses RTF or HTML with a plain-text fallback. The receiving app chooses the paste format |
+| Plain text | Original text | Unrecognized content gets a text label. Long previews show an excerpt while retaining the full saved text |
+
+**Math input.** Use `$…$`, `$$…$$`, `\(…\)` or `\[…\]`. Some bare math commands are detected too. KaTeX typesets supported expressions without compiling full TeX documents. Expand the card or widen the panel for large expressions.
+
+**Source view.** Searching shows the matching source. Clear the query to restore rendering. Detection mainly uses the first 4,096 characters. Short or ambiguous snippets can be misclassified. Text over 24,000 characters, unsupported syntax and failed renders fall back to text. KaTeX, Marked and highlight.js run offline. ClipCove does not execute snippets or fetch external Markdown images.
+
 ### Text, links and formatted paste
 
 - **Plain text and URLs** are searchable. A long entry shows an excerpt, but selecting it restores the full saved text.
@@ -55,11 +78,26 @@ Text, RTF and HTML share a 4 MB limit. Plain text takes priority, followed by RT
 | PDF, Word, Excel, PowerPoint | First page, document, spreadsheet or slide | Local path |
 | Video, RTF, Markdown, CSV, TXT | Video frame or system preview | Local path |
 | Folder, ZIP, DMG and other files | System icon or Quick Look thumbnail | Local path |
-| Multiple Finder items | Count, names and a grid of the first four items | All selected paths |
+| Multiple Finder items | Count, names and a paginated, adjustable thumbnail grid | All selected paths |
+
+**File grids.** Drag the right edge to resize the panel. Right-click a group to set its preview width and column count (automatic or 1–12, subject to available space). Each group remembers both settings. Drag the bottom grip for 150–480 pt or double-click to return to 210 pt. Use the arrows to page through thumbnails. Selecting the card restores all files.
+
+### Reveal the original in Finder
+
+Right-click a file or image card, or use a two-finger click, and choose **在访达中显示** (Show in Finder). Finder selects the item in its folder without launching it or changing the clipboard. Press **Option-Command-P** in Finder to toggle the path bar.
+
+| Entry | What Finder selects |
+| --- | --- |
+| Single file, folder or image copied in Finder | The original at its recorded path. Hover over the thumbnail to see the path. Recopy moved or renamed items |
+| Multiple files | Right-click a thumbnail to reveal that item. 在访达中显示全部文件 reveals the whole group across pages. If some are missing, you can reveal the remaining items |
+| Image pixels with a local source | The readable original when available. 在访达中显示缓存图片 selects the saved PNG instead |
+| Screenshots, web images without local paths, older pixel entries or inaccessible image sources | A PNG generated on demand from the saved image |
+
+Use **Shift-Command-G** to visit `~/Library/Caches/app.clipcove.mac/Images/`. The cache can be recreated while the image remains in history. Removing an entry clears its cached PNG. Copy it elsewhere to keep it. Finder file entries store only paths, so a lost original cannot be reconstructed from a thumbnail. Text, URLs and code have no source-file action.
 
 <p align="center">
-<img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.0/Assets/README/expanded.png" width="49%" alt="Expanded PDF with video, Word, PowerPoint and Excel entries">
-<img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.0/Assets/README/group.png" width="47%" alt="Four-file grid, RTF, CSV, Markdown, TXT, DMG and folder">
+<img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.3/Assets/README/expanded.png" width="49%" alt="Expanded PDF with video, Word, PowerPoint and Excel entries">
+<img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.3/Assets/README/group.png" width="47%" alt="Four-file grid, RTF, CSV, Markdown, TXT, DMG and folder">
 </p>
 
 Press <kbd>Control Shift Command 4</kbd> to capture a selection to the clipboard. Copying a file in Finder stores a reference, not a backup. After moving, renaming or deleting an original, copy it again. If an item in a group is missing, ClipCove leaves the current clipboard unchanged.
@@ -69,7 +107,7 @@ Previews depend on macOS decoders, Quick Look providers and file contents. A sys
 <details>
 <summary>See ten image file formats side by side in the list</summary>
 
-<p align="center"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.0/Assets/README/formats.png" width="370" alt="PNG, JPEG, HEIC, HEIF, GIF, TIFF, BMP, WebP, AVIF and SVG files in ClipCove"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.3/Assets/README/formats.png" width="370" alt="PNG, JPEG, HEIC, HEIF, GIF, TIFF, BMP, WebP, AVIF and SVG files in ClipCove"></p>
 
 These files use the same ClipCove icon for comparison. GIF thumbnails are static. Copying image pixels differs from copying an image file in Finder.
 
@@ -81,16 +119,16 @@ These files use the same ClipCove icon for comparison. GIF thumbnails are static
 | --- | --- | --- |
 | Panel height | Drag the bottom edge. Choose 窗口高度：铺满左侧 to reset | Remembers the height. The default fills the area between the menu bar and Dock |
 | Shared preview width | Choose 默认预览宽度. Drag the slider or enter a number and save | 320–1200 pt, default 442 pt. Cancel restores the previous width. Narrow displays limit it automatically |
-| Individual card | Drag the short line at the bottom of a card. Double-click to reset | 48–480 pt, default 64 pt. Persists through search, pinning and restarts |
+| Individual card (except file groups) | Drag the short line at the bottom of a card. Double-click to reset | 48–480 pt, default 64 pt. Persists through search, pinning and restarts |
 | Appearance | Choose 跟随系统, 深色 or 浅色 | Follow the system, dark or light |
 
-<p align="center"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.0/Assets/README/width.png" width="296" alt="Width slider, numeric input and reset button"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.3/Assets/README/width.png" width="296" alt="Width slider, numeric input and reset button"></p>
 
 Taller text cards wrap across multiple lines. At 150 pt, image and file cards place a large preview above the title. Below 60 pt the timestamp disappears. The panel has 6 pt side margins and a 4 pt scrollbar thumb with a wider drag target. A persistent scrollbar takes 8 pt of list width.
 
 ## History and privacy
 
-<p align="center"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.0/Assets/README/limit.png" width="302" alt="History limit set to 100"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.3/Assets/README/limit.png" width="302" alt="History limit set to 100"></p>
 
 - **Deduplicate and pin.** Repeated copies merge. Click the pin, Control-click a card or press Control-Return to toggle a pin. Pins stay at the top. Oldest unpinned entries are evicted first.
 - **Capacity.** Choose 历史记录上限 to set 1–10,000 entries, including pins. The default is 100. The limit must exceed the pin count. Reducing capacity requires confirmation if entries would be deleted.
@@ -100,7 +138,7 @@ Taller text cards wrap across multiple lines. At 150 pt, image and file cards pl
 
 ## Permissions, login and updates
 
-<p align="center"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.0/Assets/README/permissions.png" width="264" alt="Permissions dialog with recheck and system settings options"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.3/Assets/README/permissions.png" width="264" alt="Permissions dialog with recheck and system settings options"></p>
 
 **Permissions.** First launch checks clipboard access and requests Accessibility. macOS controls when prompts appear. You can paste manually without Accessibility. Use 权限管理 to recheck access or open System Settings. If a grant stops working after an upgrade, review ClipCove under Privacy & Security → Accessibility.
 
@@ -134,7 +172,7 @@ shasum -a 256 -c SHA256SUMS-x86_64.txt  # Intel
 ## Build and test
 
 
-Use an Apple silicon or Intel Mac with Apple Command Line Tools or Xcode. The project uses Objective-C++, C++20, AppKit, ImageIO, Quick Look and system SQLite. No third-party packages are required. Run this command from the repository root.
+Use an Apple silicon or Intel Mac with Apple Command Line Tools or Xcode. The project uses Objective-C++, C++20, AppKit, ImageIO, Quick Look and system SQLite. Preview dependencies and their licenses are bundled in Preview/. Run this command from the repository root.
 
 ```sh
 bash build.sh --test
