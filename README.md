@@ -1,21 +1,23 @@
-<p align="center"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.3/Assets/ClipCove.png" width="108" alt="ClipCove"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.6/Assets/ClipCove.png" width="108" alt="ClipCove"></p>
 <h1 align="center">ClipCove</h1>
 <p align="center">按 <kbd>⌥ V</kbd> 找回复制过的文字、截图和文件。</p>
-<p align="center">简体中文 · <a href="README.en.md">English</a>　·　v1.1.3　·　macOS 14+　·　MIT</p>
+<p align="center">简体中文 · <a href="README.en.md">English</a>　·　v1.1.6　·　macOS 14+　·　MIT</p>
 
 <p align="center">
-  <a href="https://github.com/syq0228/ClipCove/releases/download/v1.1.3/ClipCove-arm64.dmg"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.3/Assets/README/arm64.svg" width="154" alt="下载 Apple Silicon · arm64 DMG"></a>
-  <a href="https://github.com/syq0228/ClipCove/releases/download/v1.1.3/ClipCove-x86_64.dmg"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.3/Assets/README/x86_64.svg" width="154" alt="下载 Intel Mac · x86_64 DMG"></a>
+  <a href="https://github.com/syq0228/ClipCove/releases/download/v1.1.6/ClipCove-arm64.dmg"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.6/Assets/README/arm64.svg" width="154" alt="下载 Apple Silicon · arm64 DMG"></a>
+  <a href="https://github.com/syq0228/ClipCove/releases/download/v1.1.6/ClipCove-x86_64.dmg"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.6/Assets/README/x86_64.svg" width="154" alt="下载 Intel Mac · x86_64 DMG"></a>
 </p>
 <p align="center">
-  <a href="https://github.com/syq0228/ClipCove/releases/tag/v1.1.3">安装指南与校验文件</a>　·　<a href="https://github.com/syq0228/ClipCove/releases/tag/v1.1.0">上一版 v1.1.0</a>　·　<a href="https://github.com/syq0228/ClipCove/releases">所有版本</a>
+  <a href="https://github.com/syq0228/ClipCove/releases/tag/v1.1.6">安装指南与校验文件</a>　·　<a href="https://github.com/syq0228/ClipCove/releases/tag/v1.1.3">上一版 v1.1.3</a>　·　<a href="https://github.com/syq0228/ClipCove/releases">所有版本</a>
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.3/Assets/README/light.png" width="48%" alt="浅色全高侧栏，含文档、视频、截图和置顶富文本">
-  <img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.3/Assets/README/dark.png" width="48%" alt="深色全高侧栏，含四文件拼图和不同卡片高度">
+  <img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.6/Assets/README/light.png" width="48%" alt="浅色全高侧栏，含文档、视频、截图和置顶富文本">
+  <img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.6/Assets/README/dark.png" width="48%" alt="深色全高侧栏，含四文件拼图和不同卡片高度">
 </p>
 <p align="center"><sub>浅色 · 多行文本与文件缩略图　　　　深色 · 放大的四文件拼图</sub><br><sub>v1.1.0 实拍，展示同一组 18 条记录在两种外观下的布局。点击图片查看原图。</sub></p>
+
+**v1.1.6**　现在可以在同一张卡片里预览中文正文、标题、公式和表格。[复制示例试一试](#latex-文档片段)
 
 [识别类型与预览](#文本类型与离线预览) · [原始路径与图片缓存](#在访达中定位原始路径) · [快捷键](#快捷键)
 
@@ -45,7 +47,7 @@
 
 | 识别类型 | 预览效果 | 示例与说明 |
 | --- | --- | --- |
-| LaTeX | 数学公式排版 | 复制 `$$\frac{a}{b}+\sqrt{x}$$`，预览分式和根号。支持上下标、求和、积分等常见数学语法 |
+| LaTeX | 公式与文档片段排版 | 复制 `$$\frac{a}{b}+\sqrt{x}$$`，预览分式和根号。支持上下标、求和、积分等常见数学语法 |
 | Markdown | 标题、加粗、列表、表格、代码块 | `## 计划` 显示为标题，`**重点**` 显示为粗体。支持引用、行内代码和部分行内公式 |
 | Python、C、C++、Java | 代码语法高亮 | 根据 `def`、`#include`、`std::`、`System.out.println` 等特征识别，用等宽字体区分关键字、字符串和注释 |
 | JavaScript、TypeScript、Swift | 代码语法高亮 | 识别 `const`、箭头函数、类型声明和 `import SwiftUI` 等特征 |
@@ -59,6 +61,40 @@
 **公式怎么复制？** 支持 `$…$`、`$$…$$`、`\(…\)` 和 `\[…\]`，也能识别部分未加定界符的数学命令。KaTeX 只排版支持的数学表达式，不编译整份 TeX 文档。如果公式过大，先拉高卡片或加宽面板。
 
 **为什么有时看到的是源码？** 搜索时切回原文并高亮匹配词，清空搜索后恢复预览。自动识别主要参考开头 4096 个字符，短片段和相似语言可能误判。超过 24000 个字符、语法不支持或解析失败时，保留文字预览。预览组件 KaTeX、Marked 和 highlight.js 随应用提供，离线运行，不执行复制来的代码，也不下载 Markdown 中的外部图片。
+
+### LaTeX 文档片段
+
+复制下面的代码，按 **⌥ V** 打开历史，清空搜索词，再把卡片底部的短横线向下拖。标题区会显示作者和当天日期，正文中的分式与三列表格会一起排版。**按回车取回的仍是原始 LaTeX 源码**，包括 `\today`、换行与反斜杠。
+
+```latex
+\title{我的第一个 \LaTeX 文档}
+\author{张三}
+\date{\today}
+\maketitle
+
+\section{成绩统计}
+两次成绩的平均分为 $\frac{90+86}{2}=88$。
+
+\begin{tabular}{|l|c|r|}
+\hline
+姓名 & 年龄 & 分数 \\
+\hline
+张三 & 20 & 90 \\
+\hline
+\end{tabular}
+```
+
+| 类型 | 常见命令和预览效果 |
+| --- | --- |
+| 标题与结构 | `\title`、`\author`、`\date`、`\maketitle`、摘要、章、节、子节和段落。支持基础 Beamer 的 `frame` 与 `block` |
+| 正文与列表 | 粗体、斜体、下划线、删除线、上下标、简单颜色、引用和嵌套的 `itemize`、`enumerate`、`description` |
+| 数学 | 行内与独立公式、`equation`、`align`、`gather`、`cases`、矩阵、数组及简单数学宏 |
+| 表格 | `tabular`、`tabularx`、`longtable` 的基础布局。支持左中右对齐、横竖线、三线表和 `\multicolumn` 跨列 |
+| 论文与代码 | 定理、引理、证明、图表标题、引用键，以及 `verbatim`、`lstlisting`、`minted` 代码块 |
+
+**预览范围**　也支持标为 `latex`、`tex` 或 `math` 的独立围栏代码块。仅在预览时兼容部分聊天工具添加的行尾反斜杠。较长文档受卡片高度限制，可单独复制需要查看的段落。
+
+ClipCove 在本机近似排版，不运行 TeX 引擎、不加载宏包或外部文件。图片仅显示文件名，交叉引用显示引用键。精确分页、自动编号、复杂宏和 TikZ 绘图仍需使用 TeX 编辑器。无法解析的片段可能显示源码。
 
 ### 文字、链接和带格式粘贴
 
@@ -96,8 +132,8 @@
 **缓存目录** 为 `~/Library/Caches/app.clipcove.mac/Images/`。可按 **⇧ ⌘ G** 前往。缓存仅在需要时生成，清理后只要图片历史还在就能重建。删除对应历史会清理缓存，想长期保留请先复制到其他目录。只有图片内容记录保存了像素。访达文件记录只存路径，原件丢失后无法从缩略图恢复。普通文本、网址和代码没有本地原文件定位入口。
 
 <p align="center">
-<img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.3/Assets/README/expanded.png" width="49%" alt="拉高的 PDF 卡片和视频、Word、Excel、PowerPoint 文件">
-<img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.3/Assets/README/group.png" width="47%" alt="四文件拼图和 RTF、CSV、Markdown、TXT、DMG、文件夹">
+<img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.6/Assets/README/expanded.png" width="49%" alt="拉高的 PDF 卡片和视频、Word、Excel、PowerPoint 文件">
+<img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.6/Assets/README/group.png" width="47%" alt="四文件拼图和 RTF、CSV、Markdown、TXT、DMG、文件夹">
 </p>
 
 按 <kbd>⌃ ⇧ ⌘ 4</kbd> 框选区域，可直接把截图复制到剪贴板。用访达复制同一张图的文件时，ClipCove 只记录路径。**路径记录不是文件备份。** 移动、改名或删除原件后，请重新复制。取回多文件记录时，若有项目找不到，原剪贴板会保留。
@@ -107,7 +143,7 @@
 <details>
 <summary>展开查看十种图片文件的实际缩略图</summary>
 
-<p align="center"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.3/Assets/README/formats.png" width="370" alt="PNG、JPEG、HEIC、HEIF、GIF、TIFF、BMP、WebP、AVIF 和 SVG 文件实拍"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.6/Assets/README/formats.png" width="370" alt="PNG、JPEG、HEIC、HEIF、GIF、TIFF、BMP、WebP、AVIF 和 SVG 文件实拍"></p>
 
 这里用同一个 ClipCove 图标对照不同文件格式。GIF 的缩略图是静态画面。复制图片内容和复制文件是两种不同的操作。
 
@@ -122,13 +158,13 @@
 | 单条卡片（多文件组除外） | 上下拖动卡片底部短横线，双击恢复默认 | 48–480 pt，默认 64 pt。搜索、置顶和重启后保留 |
 | 界面外观 | 齿轮 → 跟随系统、深色或浅色 | 立即切换面板外观 |
 
-<p align="center"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.3/Assets/README/width.png" width="296" alt="默认预览宽度设置，滑块、数字输入和恢复默认按钮"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.6/Assets/README/width.png" width="296" alt="默认预览宽度设置，滑块、数字输入和恢复默认按钮"></p>
 
 拉高文字卡片可显示多行，图片和文件卡片拉到 150 pt 后会把预览放在标题上方。压低到 60 pt 以下会隐藏时间。左右基础留白各 6 pt，滚动条滑块宽 4 pt，鼠标可拖动的区域更宽。常显滚动条会占用列表右侧 8 pt。
 
 ## 历史记录与隐私
 
-<p align="center"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.3/Assets/README/limit.png" width="302" alt="历史记录上限设置，默认 100 条"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.6/Assets/README/limit.png" width="302" alt="历史记录上限设置，默认 100 条"></p>
 
 - **去重与置顶**　重复复制的内容合并为一条。点击图钉、按 ⌃ 回车或按住 Control 单击卡片切换置顶。置顶记录排在前面，超过上限时先移除最旧的未置顶记录。
 - **设置上限**　齿轮 → 历史记录上限。默认 100 条，范围 1–10000，必须大于当前置顶数量。调低上限涉及删除时会先请求确认。
@@ -138,7 +174,7 @@
 
 ## 权限、登录启动与更新
 
-<p align="center"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.3/Assets/README/permissions.png" width="264" alt="ClipCove 权限管理窗口，含重新检查和打开系统设置"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.6/Assets/README/permissions.png" width="264" alt="ClipCove 权限管理窗口，含重新检查和打开系统设置"></p>
 
 **权限管理**　首次启动会检查剪贴板并请求辅助功能权限。macOS 决定系统提示的出现时机。跳过辅助功能授权仍可手动粘贴。齿轮 → 权限管理可重新检查或打开系统设置。升级后若授权失效，请在「系统设置 → 隐私与安全性 → 辅助功能」重新确认 ClipCove。
 

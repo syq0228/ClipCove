@@ -4,6 +4,12 @@
 static NSString *detectText(NSString *text,BOOL rich){
     NSString *s=[[text substringToIndex:MIN(text.length,4096)] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
     auto has=^(NSString *pattern){return [s rangeOfString:pattern options:NSRegularExpressionSearch].location!=NSNotFound;};
+    if(has(@"(?i)^(?:\x60\x60\x60|~~~)(?:latex|tex|math)\\s*\\n"))return @"LaTeX";
+    if(![s hasPrefix:@"\x60\x60\x60"] && ![s hasPrefix:@"~~~"] &&
+       (has(@"\\\\(?:documentclass|usepackage|title|author|date|maketitle|today|begin|part|chapter|section|subsection|subsubsection|paragraph|subparagraph|item|caption|includegraphics|textsuperscript|textsubscript|textsc|sout|uline|fbox|citep|citet|autoref|verb|frametitle|newcommand|renewcommand|providecommand|label|bibitem|footnote|textbf|textit|emph|texttt|textsf|textsc|textrm|textcolor|colorbox|href|url|path|cite|ref|eqref|LaTeX|TeX)\\b") ||
+        has(@"\\\\[\\[(].+\\\\[\\])]") ||
+        has(@"^\\\\(?:[A-Za-z]+)(?:\\{|\\s|\\^|_|$)") ||
+        has(@"^[a-zA-Z0-9(){} +*/=.-]+[_^](?:\\{[^}]+\\}|[0-9a-zA-Z])(?:\\s*[+=-].*)?$")))return @"LaTeX";
     if(has(@"(?i)^(https?://|mailto:|www\\.)\\S+$"))return @"链接";
     if(has(@"^([\\w.+-]+)@[\\w.-]+\\.[A-Za-z]{2,}$"))return @"邮箱";
     if(has(@"^(?:\\$\\$[\\s\\S]+\\$\\$|\\$[^$]+\\$|\\\\\\[[\\s\\S]+\\\\\\]|\\\\\\([\\s\\S]+\\\\\\))$") ||
@@ -105,6 +111,7 @@ static NSString *syntaxName(NSString *name){
     target.autoresizingMask=NSViewWidthSizable;
     [label.superview addSubview:target];
     NSArray *key=@[src,syntaxName(kind),@(floor(NSWidth(label.frame))),@(floor(NSHeight(label.frame))),@(dark)];
+    if([src containsString:@"\\maketitle"] || [src containsString:@"\\today"])key=[key arrayByAddingObject:[NSCalendar.currentCalendar startOfDayForDate:NSDate.date]];
     NSImage *img=[self.images objectForKey:key];
     if(img){target.image=img;label.hidden=YES;return;}
     TextRenderJob *job=[TextRenderJob new];job.label=label;job.target=target;job.key=key;

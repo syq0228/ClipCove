@@ -3,6 +3,6 @@
  <path d="M32 18v18m-8-8 8 8 8-8M20 37v5h24v-5" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
  <g font-family="Arial, sans-serif" fill="white">
   <text x="61" y="28" font-size="18" font-weight="bold">Apple Silicon</text>
-  <text x="61" y="46" font-size="12" fill="#d3efff">v1.1.3  ·  arm64  ·  DMG</text>
+  <text x="61" y="46" font-size="12" fill="#d3efff">v1.1.6  ·  arm64  ·  DMG</text>
  </g>
 </svg>

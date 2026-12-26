@@ -42,8 +42,13 @@ async function render(text,kind,w,h,dark){
   const root=document.querySelector('main');
   root.replaceChildren();root.style.width=w+'px';root.style.height=h+'px';
   try{
+    const fence=text.trim().match(/^(?:\x60{3}|~~~)(?:latex|tex|math)\s*\n([\s\S]+?)\n(?:\x60{3}|~~~)$/i);
+    if(fence){kind='LaTeX';text=fence[1]}
     if(kind==='LaTeX'){
       let s=text.trim();
+      if(/\\(?:documentclass|usepackage|begin|title|author|date|maketitle|part|chapter|section|subsection|subsubsection|paragraph|subparagraph|item|caption|includegraphics|textsuperscript|textsubscript|textsc|sout|uline|fbox|citep|citet|autoref|verb|frametitle|newcommand|renewcommand|providecommand|today|label|bibitem|footnote|textbf|textit|emph|texttt|textsf|textsc|textrm|textcolor|colorbox|href|url|path|cite|ref|eqref|LaTeX|TeX)\b/.test(s)
+        || (/\\[([]|\$/.test(s) && !/^(\$\$[^$]+\$\$|\$[^$]+\$|\\\((?:(?!\\\))[\s\S])*\\\)|\\\[(?:(?!\\\])[\s\S])*\\\])$/.test(s)))
+        return await documentPreview(root,s,h);
       for(const [a,b] of [['$$','$$'],['$','$'],['\\[','\\]'],['\\(','\\)']]){
         if(s.startsWith(a)&&s.endsWith(b)){s=s.slice(a.length,-b.length);break}
       }

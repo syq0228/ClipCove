@@ -694,6 +694,8 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
     NSRange range=[s rangeOfComposedCharacterSequencesForRange:NSMakeRange(start,MIN(1600,s.length-start))];
     NSString *part=[s substringWithRange:range];
     part=[[part componentsSeparatedByCharactersInSet:NSCharacterSet.newlineCharacterSet]componentsJoinedByString:@" "];
+    BOOL isBlock=[kind isEqual:@"LaTeX"];
+    if(isBlock && h<84)textBottom=8;
     CGFloat available=(stacked?55:h)-textBottom-5;
     NSTextField *l=label(@"",14);
     l.frame=NSMakeRect(left,textBottom,w-left-right,available);
@@ -726,7 +728,7 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
     NSString *date=[NSDateFormatter localizedStringFromDate:[NSDate dateWithTimeIntervalSince1970:tm] dateStyle:NSDateFormatterShortStyle timeStyle:NSDateFormatterShortStyle];
     NSTextField *sub=label(e.pinned?[@"已置顶  ·  " stringByAppendingString:date]:date,11);
     sub.textColor=e.pinned?NSColor.systemPinkColor:NSColor.secondaryLabelColor;
-    sub.hidden=h<60;sub.frame=NSMakeRect(left,9,w-left-right,17);[cell addSubview:sub];
+    sub.hidden=h<60 || (isBlock && h<84);sub.frame=NSMakeRect(left,9,w-left-right,17);[cell addSubview:sub];
     NSButton *pin=button(self,@selector(pin:),e.pinned?@"pin.fill":@"pin",e.pinned?@"取消置顶":@"置顶",NSMakeRect(w-63,buttons,28,30));
     pin.contentTintColor=e.pinned?NSColor.systemPinkColor:NSColor.secondaryLabelColor;
     pin.autoresizingMask=NSViewMinXMargin;
@@ -1185,18 +1187,20 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
 }
 -(void)test{
     NSArray *samples=@[@[@"$$\\frac{1}{2} + \\sqrt{x}$$",@"LaTeX"],@[@"# 一级标题\n- **列表**",@"Markdown"],@[@"def add(x):\n    return x + 1",@"Python"],@[@"const x = 1;",@"JavaScript"],@[@"普通文本",@"文本"],@[@"https://github.com",@"链接"],@[@"SELECT id FROM clips",@"SQL"],@[@"{\"a\":1}",@"JSON"],@[@"#include <iostream>",@"C++"]];
+    NSString *tableSample=NSProcessInfo.processInfo.environment[@"CLIPCOVE_TEST_TABLE"] ?: @"\\begin{tabular}{|l|c|r|}\n\\hline\nA & B & C \\\\\n\\hline\nD & E & F \\\\\n\\hline\n\\end{tabular}";
+    samples=[samples arrayByAddingObject:@[tableSample,@"LaTeX"]];
     for(NSArray *pair in samples)assert([detectText(pair[0],NO) isEqual:pair[1]]);
     renderer=[TextRenderer new];
     NSView *cards=[[NSView alloc]initWithFrame:NSMakeRect(0,0,300,320)];
-    for(int i=0;i<3;i++){
+    for(int i=0;i<4;i++){
         NSTextField *field=label(@"",14);
-        field.frame=NSMakeRect(0,i*90,285,80);[cards addSubview:field];
-        [renderer render:samples[i][0] kind:samples[i][1] label:field dark:i==1];
+        field.frame=NSMakeRect(0,i*90,285,i==3?51:80);[cards addSubview:field];
+        [renderer render:samples[i==3?samples.count-1:i][0] kind:samples[i==3?samples.count-1:i][1] label:field dark:i==1];
     }
     NSDate *timeout=[NSDate dateWithTimeIntervalSinceNow:12];
     while((renderer.busy||renderer.jobs.count) && timeout.timeIntervalSinceNow>0)
         [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
-    for(int i=0;i<3;i++){
+    for(int i=0;i<4;i++){
         NSImageView *snapshot=(NSImageView*)cards.subviews[2*i+1];
         printf("Rendered %d: %.0f x %.0f\n",i,snapshot.image.size.width,snapshot.image.size.height);
         assert(snapshot.image && cards.subviews[2*i].hidden);
@@ -1210,6 +1214,59 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
         printf("Ink %lu clear %lu colored %lu\n",ink,clear,colored);
         assert(ink>15 && clear>100 && (i!=2 || colored>5));
     }
+    __block BOOL tableOK=NO;
+    [renderer.web evaluateJavaScript:@"(()=>{const t=document.querySelector('table');return t.rows.length===2 && t.offsetHeight<=51 && [...t.rows].every(r=>r.cells.length===3 && [...r.cells].map(c=>c.style.textAlign).join()==='left,center,right' && r.cells[0].style.borderBottomWidth==='1px' && r.cells[2].style.borderRightWidth==='1px')})()" completionHandler:^(id result,NSError *error){tableOK=[result boolValue];}];
+    while(!tableOK && timeout.timeIntervalSinceNow>0)
+        [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.03]];
+    assert(tableOK);puts("PASS: 2x3 tabular, borders, l/c/r alignment, compact height");
+    NSString *titleSource=@"\\title{我的第一个 \\LaTeX 文档}\\\n\\author{张三}\\\n\\date{\\today}\\\n\\maketitle";
+    assert([detectText(titleSource,NO) isEqual:@"LaTeX"]);
+    samples=[samples arrayByAddingObject:@[titleSource,@"LaTeX"]];
+    NSTextField *titleLabel=label(@"",14);
+    titleLabel.frame=NSMakeRect(0,0,285,51);[cards addSubview:titleLabel];
+    [renderer render:titleSource kind:@"LaTeX" label:titleLabel dark:NO];
+    while((renderer.busy||renderer.jobs.count) && timeout.timeIntervalSinceNow>0)
+        [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.03]];
+    assert(titleLabel.hidden);
+    __block BOOL titleOK=NO;
+    [renderer.web evaluateJavaScript:@"(()=>{const t=document.querySelector('section');return t && t.offsetHeight<=51 && t.querySelector('.title .katex')!==null && t.querySelector('.author').textContent==='张三' && t.querySelector('.date').textContent.includes('年')})()" completionHandler:^(id value,NSError *error){titleOK=[value boolValue];}];
+    while(!titleOK && timeout.timeIntervalSinceNow>0)
+        [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.03]];
+    assert(titleOK);puts("PASS: compact title, LaTeX logo, author and local date");
+    NSString *mixedDoc=[NSString stringWithUTF8String:R"latex(\documentclass{ctexart}
+\usepackage{amsmath}
+\newcommand{\RR}{\mathbb{R}}
+\title{测试标题}\author{作者}\date{}\begin{document}\maketitle
+\begin{abstract}摘要正文\end{abstract}
+\section{计算}\textbf{加粗} 与 \emph{强调}，向量 $x\in\RR$，以及 \(y^2\)。
+\begin{enumerate}\item 一\begin{itemize}\item 二\end{itemize}\item 三\end{enumerate}
+\begin{align*}a&=b+c\\d&=e\end{align*}
+\begin{equation}\begin{pmatrix}1&2\\3&4\end{pmatrix}\end{equation}
+\begin{cases}x&x>0\\0&x\le0\end{cases}
+\begin{theorem}命题\end{theorem}\begin{proof}证明正文\end{proof}
+\begin{table}\centering\caption{表格}\begin{tabular}{lcr}
+\toprule\multicolumn{2}{c}{合并列}&值\\\midrule
+\textbf{甲}&乙&$x^2$\\\bottomrule
+\end{tabular}\end{table}
+\begin{figure}\includegraphics[width=4cm]{plot.png}\caption{示意图}\end{figure}
+\begin{lstlisting}[language=python]
+print(1)
+\end{lstlisting}
+\unknown{原样保留}\end{document})latex"];
+    assert([detectText(mixedDoc,NO) isEqual:@"LaTeX"]);
+    samples=[samples arrayByAddingObject:@[mixedDoc,@"LaTeX"]];
+    __block BOOL checked=NO;
+    NSString *inspection=@"await render(src,'LaTeX',450,430,true);"
+        "const root=document.querySelector('main'), n=s=>root.querySelectorAll(s).length;"
+        "return [n('h2'),n('ol>li'),n('ul>li'),n('.katex'),n('.rawTeX'),n('td[colspan]'),n('figcaption'),n('pre'),n('img'),n('em'),n('.date'),root.textContent.includes('原样保留'),root.textContent.includes('证明正文')];";
+    [renderer.web callAsyncJavaScript:inspection arguments:@{@"src":mixedDoc} inFrame:nil inContentWorld:WKContentWorld.pageWorld completionHandler:^(id result,NSError *error){
+        NSArray *expected=@[@1,@2,@1,@6,@0,@1,@2,@1,@0,@1,@0,@YES,@YES];
+        if(![result isEqual:expected])NSLog(@"mixed document: %@ %@",result,error);
+        assert([result isEqual:expected]);checked=YES;
+    }];
+    while(!checked && timeout.timeIntervalSinceNow>0)
+        [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.03]];
+    assert(checked);puts("PASS: mixed Chinese document, macros, headings, nested lists, equations, matrix, cases, theorem, table, figure and code");
     NSString *suiteName=NSUUID.UUID.UUIDString;
     NSUserDefaults *permissions=[[NSUserDefaults alloc]initWithSuiteName:suiteName];
     assert(claimFirstPermissionCheck(permissions));
