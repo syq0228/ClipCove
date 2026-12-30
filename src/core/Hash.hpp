@@ -7,10 +7,12 @@
 #include <cstddef>
 #include <span>
 #include <string>
+#include <string>
 
 namespace copyclip::core {
 
 // 16-character hex digest of `bytes`.
 [[nodiscard]] std::string content_hash(std::span<const std::byte> bytes);
 
+inline std::string imageKey(std::string hash){return std::string("\0img:",5)+hash;}
 } // namespace copyclip::core

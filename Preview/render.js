@@ -46,6 +46,15 @@ async function render(text,kind,w,h,dark){
     if(fence){kind='LaTeX';text=fence[1]}
     if(kind==='LaTeX'){
       let s=text.trim();
+      if(/\\begin\{(?:[pbBvV]?matrix|cases|array|aligned|gathered|split)\}/.test(s) && !/\\(?:section|begin\{(?:document|table|tabular|equation|align\*?\}|figure))|\$/.test(s)){
+        const formula=el(root,'span');
+        try{
+          math(formula,s,h>=46);void formula.offsetWidth;await document.fonts.ready;
+          formula.style.display='inline-block';
+          formula.style.zoom=Math.min(1,w/formula.offsetWidth,h/formula.offsetHeight);
+          return true;
+        }catch{formula.remove()}
+      }
       if(/\\(?:documentclass|usepackage|begin|title|author|date|maketitle|part|chapter|section|subsection|subsubsection|paragraph|subparagraph|item|caption|includegraphics|textsuperscript|textsubscript|textsc|sout|uline|fbox|citep|citet|autoref|verb|frametitle|newcommand|renewcommand|providecommand|today|label|bibitem|footnote|textbf|textit|emph|texttt|textsf|textsc|textrm|textcolor|colorbox|href|url|path|cite|ref|eqref|LaTeX|TeX)\b/.test(s)
         || (/\\[([]|\$/.test(s) && !/^(\$\$[^$]+\$\$|\$[^$]+\$|\\\((?:(?!\\\))[\s\S])*\\\)|\\\[(?:(?!\\\])[\s\S])*\\\])$/.test(s)))
         return await documentPreview(root,s,h);
@@ -59,7 +68,7 @@ async function render(text,kind,w,h,dark){
       if(scale<0.52)return false;
       eq.style.transform='scale('+scale+')';
     }else if(kind==='Markdown'){
-      draw(root,marked.lexer(text,{breaks:true}));
+      draw(root,marked.lexer(text,{breaks:true,gfm:true}));
     }else code(root,text,kind.toLowerCase());
     void root.offsetHeight;await document.fonts.ready;
     return root.textContent.trim().length>0;

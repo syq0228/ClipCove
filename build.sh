@@ -23,6 +23,7 @@ for n in 16 32 128 256 512; do
 done
 iconutil -c icns "$icons" -o "$d/Resources/AppIcon.icns"
 cp -R Preview "$d/Resources/"
+cp Languages.tsv "$d/Resources/"
 cp LICENSE "$d/Resources/"
 cp Info.plist "$d/"
 # Prefer the matching stable SDK on systems with multiple CLT SDKs installed.

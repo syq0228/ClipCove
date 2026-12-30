@@ -86,6 +86,9 @@ public:
     virtual void remove(const std::string& content) = 0;
     virtual bool set_pinned(const std::string& content, bool pinned) = 0;
     virtual void clear_unpinned() = 0;
+    virtual std::optional<ClipboardEntry> lookup(const std::string&) const = 0;
+    virtual int pinnedCount() const = 0;
+    virtual void trim(int limit) = 0;
     [[nodiscard]] virtual std::vector<ClipboardEntry> all() const = 0;
 
     // PNG bytes for an image entry, keyed by its content hash; empty when absent.

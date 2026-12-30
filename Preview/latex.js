@@ -45,7 +45,7 @@ function texTable(parent,env,source,ctx,depth){
       line=line.replace(rule,'');
     }
     if(!line)continue;
-    if(rows.length>=100)break;
+    if(rows.length>=100){el(parent,"small").textContent="仅预览前 100 行";break;}
     rows.push({cells:line.split(/(?<!\\)&/),bottom:false});
   }
   if(!rows.length)return false;
@@ -55,7 +55,10 @@ function texTable(parent,env,source,ctx,depth){
   rows.forEach(({cells,bottom},r)=>{
     const tr=el(table,'tr');let j=0;
     for(let value of cells){
-      if(j>=align.length)break;
+      if(j>=align.length){
+        table.replaceWith(Object.assign(document.createElement('pre'),{textContent:'列数不匹配 · 显示源码\n'+body}));
+        return;
+      }
       const td=el(tr,'td');let col=align[j],span=1;
       const multi=value.trim().match(/^\\multicolumn\{(\d+)\}\{[|]*([lcr])[|]*\}\{([\s\S]*)\}$/);
       if(multi){span=Math.min(align.length-j,Math.max(1,+multi[1]));col=multi[2];value=multi[3];td.colSpan=span}

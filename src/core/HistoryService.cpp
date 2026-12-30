@@ -100,7 +100,7 @@ bool HistoryService::add(const ClipContent& content) {
         if (content.image.empty()) {
             return false;
         }
-        entry.content = content_hash(content.image); // dedup key = image fingerprint
+        entry.content = imageKey(content_hash(content.image)); // dedup key = image fingerprint
         entry.image = content.image;
         entry.image_width = content.image_width;
         entry.image_height = content.image_height;
@@ -154,6 +154,7 @@ bool HistoryService::toggle_pin(const std::string& content) {
         if (!current.has_value()) {
             return false;
         }
+        if(!current->pinned && repository_.pinnedCount() >= max_items_-1)return false;
         new_state = !current->pinned;
         repository_.set_pinned(content, new_state);
     }
@@ -229,32 +230,11 @@ void HistoryService::set_limit(int value) {
 }
 
 void HistoryService::enforce_cap() {
-    const std::vector<ClipboardEntry> ordered = sorted(repository_.all());
-    std::vector<ClipboardEntry> unpinned;
-    unpinned.reserve(ordered.size());
-    for (const ClipboardEntry& entry : ordered) {
-        if (!entry.pinned) {
-            unpinned.push_back(entry);
-        }
-    }
-    // In sorted order the unpinned run is newest-first, so reverse iteration
-    // visits the oldest unpinned first. Pinned entries are never removed.
-    auto overflow =
-        static_cast<std::ptrdiff_t>(ordered.size()) - static_cast<std::ptrdiff_t>(max_items_);
-    for (auto it = unpinned.rbegin(); it != unpinned.rend() && overflow > 0; ++it) {
-        repository_.remove(it->content);
-        --overflow;
-    }
+    repository_.trim(max_items_);
 }
 
 std::optional<ClipboardEntry> HistoryService::find(const std::string& content) const {
-    const std::vector<ClipboardEntry> all = repository_.all();
-    const auto it = std::ranges::find_if(
-        all, [&content](const ClipboardEntry& entry) { return entry.content == content; });
-    if (it == all.end()) {
-        return std::nullopt;
-    }
-    return *it;
+    return repository_.lookup(content);
 }
 
 std::vector<ClipboardEntry> HistoryService::sorted(std::vector<ClipboardEntry> items) {

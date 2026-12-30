@@ -5,6 +5,16 @@ static NSString *detectText(NSString *text,BOOL rich){
     NSString *s=[[text substringToIndex:MIN(text.length,4096)] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
     auto has=^(NSString *pattern){return [s rangeOfString:pattern options:NSRegularExpressionSearch].location!=NSNotFound;};
     if(has(@"(?i)^(?:\x60\x60\x60|~~~)(?:latex|tex|math)\\s*\\n"))return @"LaTeX";
+    if(has(@"^(?:\x60\x60\x60|~~~)"))return @"Markdown";
+    // Prefer distinctive declarations over overlapping comment and markup syntax.
+    if(has(@"(?m)^#!.*\\b(?:bash|zsh|sh)\\b"))return @"Bash";
+    if(has(@"(?m)^\\s*(?:import (?:SwiftUI|UIKit|AppKit|Foundation)\\b|struct \\w+\\s*:\\s*View\\b)"))return @"Swift";
+    if(has(@"(?m)^package \\w+\\s*$|\\bfmt\\.Print|\\bfunc main\\(\\)\\s*\\{"))return @"Go";
+    if(has(@"\\busing System[.;]|\\bConsole\\.Write|\\bpublic static void Main\\("))return @"C#";
+    if(has(@"(?m)^\\s*(?:async )?def \\w+\\s*\\([^\\n]*\\)\\s*(?:->[^:]+)?:"))return @"Python";
+    if(has(@"(?m)^\\s*(?:const|let|var)\\s+\\w+\\s*=\\s*\x60"))return @"JavaScript";
+    if(has(@"(?m)^[\\w-]+:\\s*\\n[ \\t]+-\\s+\\S"))return @"YAML";
+    if(has(@"^\\w{2,}_\\d+$") || has(@"\\$\\d+(?:\\.\\d+)?[^$]+\\$\\d+"))return rich?@"富文本":@"文本";
     if(![s hasPrefix:@"\x60\x60\x60"] && ![s hasPrefix:@"~~~"] &&
        (has(@"\\\\(?:documentclass|usepackage|title|author|date|maketitle|today|begin|part|chapter|section|subsection|subsubsection|paragraph|subparagraph|item|caption|includegraphics|textsuperscript|textsubscript|textsc|sout|uline|fbox|citep|citet|autoref|verb|frametitle|newcommand|renewcommand|providecommand|label|bibitem|footnote|textbf|textit|emph|texttt|textsf|textsc|textrm|textcolor|colorbox|href|url|path|cite|ref|eqref|LaTeX|TeX)\\b") ||
         has(@"\\\\[\\[(].+\\\\[\\])]") ||
@@ -50,6 +60,7 @@ static NSString *syntaxName(NSString *name){
 }
 
 @interface TextRenderJob:NSObject
+@property(nonatomic) NSUInteger generation;
 @property(nonatomic,weak) NSTextField *label;
 @property(nonatomic,weak) NSImageView *target;
 @property(nonatomic,copy) NSArray *key;
@@ -64,6 +75,7 @@ static NSString *syntaxName(NSString *name){
 @property(nonatomic,strong) NSMutableArray<TextRenderJob*> *jobs;
 @property(nonatomic,strong) NSCache *images;
 @property(nonatomic) BOOL busy,ready;
+@property(nonatomic) NSUInteger generation;
 @end
 @implementation TextRenderer
 -(instancetype)init{
@@ -82,8 +94,13 @@ static NSString *syntaxName(NSString *name){
 }
 -(void)webView:(WKWebView*)view didFinishNavigation:(WKNavigation*)navigation{self.ready=YES;[self pump];}
 -(void)webViewWebContentProcessDidTerminate:(WKWebView*)view{self.ready=NO;[view reload];}
+-(void)purge{
+    self.generation++;
+    [self.jobs removeAllObjects];[self.images removeAllObjects];
+    [self.web evaluateJavaScript:@"document.querySelector('main')?.replaceChildren()" completionHandler:nil];
+}
 -(void)finish:(TextRenderJob*)job image:(NSImage*)img{
-    if(img && job.target){
+    if(img && job.target && job.generation==self.generation){
         [self.images setObject:img forKey:job.key cost:img.size.width*img.size.height*16];
         job.target.image=img;job.label.hidden=YES;
     }
@@ -114,7 +131,7 @@ static NSString *syntaxName(NSString *name){
     if([src containsString:@"\\maketitle"] || [src containsString:@"\\today"])key=[key arrayByAddingObject:[NSCalendar.currentCalendar startOfDayForDate:NSDate.date]];
     NSImage *img=[self.images objectForKey:key];
     if(img){target.image=img;label.hidden=YES;return;}
-    TextRenderJob *job=[TextRenderJob new];job.label=label;job.target=target;job.key=key;
+    TextRenderJob *job=[TextRenderJob new];job.generation=self.generation;job.label=label;job.target=target;job.key=key;
     if(self.jobs.count>=64)[self.jobs removeObjectAtIndex:0];
     [self.jobs addObject:job];[self pump];
 }

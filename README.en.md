@@ -1,25 +1,71 @@
 <p align="center"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.6/Assets/ClipCove.png" width="108" alt="ClipCove"></p>
 <h1 align="center">ClipCove</h1>
 <p align="center">Press <kbd>Option V</kbd> to find text, screenshots and files you copied earlier.</p>
-<p align="center"><a href="README.md">简体中文</a> · English　·　v1.1.6　·　macOS 14+　·　MIT</p>
+<p align="center"><a href="README.md">简体中文</a> · English　·　v1.2.2　·　macOS 14+　·　MIT</p>
 
 <p align="center">
-  <a href="https://github.com/syq0228/ClipCove/releases/download/v1.1.6/ClipCove-arm64.dmg"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.6/Assets/README/arm64.svg" width="154" alt="Download Apple Silicon · arm64 DMG"></a>
-  <a href="https://github.com/syq0228/ClipCove/releases/download/v1.1.6/ClipCove-x86_64.dmg"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.6/Assets/README/x86_64.svg" width="154" alt="Download Intel Mac · x86_64 DMG"></a>
+  <a href="https://github.com/syq0228/ClipCove/releases/download/v1.2.2/ClipCove-arm64.dmg"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.2.2/Assets/README/arm64.svg" width="154" alt="Download Apple Silicon · arm64 DMG"></a>
+  <a href="https://github.com/syq0228/ClipCove/releases/download/v1.2.2/ClipCove-x86_64.dmg"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.2.2/Assets/README/x86_64.svg" width="154" alt="Download Intel Mac · x86_64 DMG"></a>
 </p>
 <p align="center">
-  <a href="https://github.com/syq0228/ClipCove/releases/tag/v1.1.6">Install guide and checksums</a>　·　<a href="https://github.com/syq0228/ClipCove/releases/tag/v1.1.3">Previous release v1.1.3</a>　·　<a href="https://github.com/syq0228/ClipCove/releases">All releases</a>
+  <a href="https://github.com/syq0228/ClipCove/releases/tag/v1.2.2">Install guide and checksums</a>　·　<a href="https://github.com/syq0228/ClipCove/releases/tag/v1.1.6">Previous release v1.1.6</a>　·　<a href="https://github.com/syq0228/ClipCove/releases">All releases</a>
 </p>
 
-<p align="center">
-  <img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.6/Assets/README/light.png" width="48%" alt="Full-height light panel with rich text, screenshots, documents and video">
-  <img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.6/Assets/README/dark.png" width="48%" alt="Full-height dark panel with a four-file grid and custom heights">
-</p>
-<p align="center"><sub>Light · Multiline text and thumbnails　　　 Dark · Expanded file grid</sub><br><sub>The same 18 entries in both themes, captured in v1.1.0. Click either screenshot to enlarge.</sub></p>
+> **v1.2.2** introduces dedicated preferences, 21 interface languages and content-sized history cards.
 
-**v1.1.6** · Preview titles, paragraphs, equations and tables in one card. [Try the example](#latex-document-fragments)
+## 🖥️ Interface
+
+<p align="center"><img src="Assets/README/v1.2/history.png" width="354" alt="Actual vertical clipboard history with wrapped text and large image previews"></p>
+
+<p align="center"><sub>Captured from v1.2.1 using the user's supplied images and text.</sub></p>
+
+## ⚙️ Preferences
+
+<p align="center"><img src="Assets/README/v1.2/settings-0.png" width="404" alt="General preferences in v1.2.2"></p>
+
+| Page | Controls |
+| --- | --- |
+| 🎛️ General | Language, appearance, panel side, login and history limit |
+| ⌨️ Actions | Shortcut, auto-paste, permissions and pause timers |
+| 🖼️ Preview | Maximum width, text and image heights, plain text mode |
+| 🚫 Ignored | Pause capture while selected apps are in the foreground |
+| 📁 Folders | Open history, image cache and update folders |
+| 🔄 Updates | Automatic and manual update checks |
+
+<details><summary>🔍 More preferences screenshots</summary>
+
+<p align="center"><img src="Assets/README/v1.2/actions-en.png" width="404" alt="Actions settings in English from v1.2.0"></p>
+<p align="center"><img src="Assets/README/v1.2/settings-2.png" width="404" alt="Preview settings in v1.2.2"></p>
+<p align="center"><img src="Assets/README/v1.2/settings-4.png" width="404" alt="Local folder settings in v1.2.2"></p>
+<p align="center"><img src="Assets/README/v1.2/settings-5.png" width="404" alt="Update settings in v1.2.2"></p>
+
+</details>
+
+## 🌐 21 interface languages
+
+Press **Option-V**, then choose **⚙️ → General → Language**. Follow the system language or choose one directly. The main interface and preferences update immediately.
+
+简体中文 · 繁體中文 · English · 日本語 · 한국어 · Français · Deutsch · Español · Português · Italiano · Русский · Nederlands · Türkçe · Polski · Українська · Tiếng Việt · Bahasa Indonesia · ไทย · हिन्दी · العربية · Svenska
+
+Some detailed prompts currently use Chinese or English. The written guides are available in [简体中文](README.md) and [English](README.en.md).
+
+**LaTeX** · Preview titles, paragraphs, equations and tables in one card. [Try the example](#latex-document-fragments)
 
 [Preview types](#offline-text-previews) · [Original paths and cache](#reveal-the-original-in-finder) · [Shortcuts](#keyboard-shortcuts)
+
+## Preferences
+
+Press Option-V and click the lower-right gear, or press Command-comma. General controls language, appearance, side, login and history. Actions includes the shortcut, paste, permissions and pause timers. Preview controls width, text and image height limits and plain text display. Ignored lists foreground exclusions. Folders opens the local history, image cache and update directories. Updates includes version and download controls.
+
+The panel and preferences support 21 languages and follow the system by default. Some detailed prompts use Chinese or English. The default panel is 354 pt wide with a 342 pt content area. Text wraps and grows up to 200 pt by default. Images scale proportionally up to 320 pt by default. Manual heights take priority. Double-click the grip to restore automatic layout.
+
+## 1.1.7
+
+- New clips preserve selection. Pinning reserves one rolling slot, including for legacy all-pinned histories.
+- Right-click text to inspect the full source or override its preview. GFM tables, task lists, strikethrough and mixed fraction/matrix previews are supported.
+- Pause for 5, 15 or 60 minutes or exclude foreground applications. This uses the foreground app at polling time and cannot identify every background source.
+- New image sources use metadata checks before revealing originals. Changed files use saved pixels.
+- History remains unencrypted. The updater attempts rollback on confirmed launch failure or early exit, without replacing a running application.
 
 ## Find and reuse a clip
 
@@ -154,8 +200,8 @@ These files use the same ClipCove icon for comparison. GIF thumbnails are static
 | Control | How to use it | Behavior |
 | --- | --- | --- |
 | Panel height | Drag the bottom edge. Choose 窗口高度：铺满左侧 to reset | Remembers the height. The default fills the area between the menu bar and Dock |
-| Shared preview width | Choose 默认预览宽度. Drag the slider or enter a number and save | 320–1200 pt, default 442 pt. Cancel restores the previous width. Narrow displays limit it automatically |
-| Individual card (except file groups) | Drag the short line at the bottom of a card. Double-click to reset | 48–480 pt, default 64 pt. Persists through search, pinning and restarts |
+| Shared preview width | Choose 默认预览宽度. Drag the slider or enter a number and save | 320–1200 pt, default 342 pt. Cancel restores the previous width. Narrow displays limit it automatically |
+| Individual card (except file groups) | Drag the short line at the bottom of a card. Double-click to reset | 76–480 pt manually, automatic by default. Persists through search, pinning and restarts |
 | Appearance | Choose 跟随系统, 深色 or 浅色 | Follow the system, dark or light |
 
 <p align="center"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.6/Assets/README/width.png" width="296" alt="Width slider, numeric input and reset button"></p>
@@ -169,7 +215,7 @@ Taller text cards wrap across multiple lines. At 150 pt, image and file cards pl
 - **Deduplicate and pin.** Repeated copies merge. Click the pin, Control-click a card or press Control-Return to toggle a pin. Pins stay at the top. Oldest unpinned entries are evicted first.
 - **Capacity.** Choose 历史记录上限 to set 1–10,000 entries, including pins. The default is 100. The limit must exceed the pin count. Reducing capacity requires confirmation if entries would be deleted.
 - **Delete or clear.** The × on a card removes that item, even if pinned. The trash button asks before clearing all unpinned entries. Pins and the current clipboard remain intact. The circled × at the top hides the panel.
-- **Pause.** Choose 暂停记录 before copying sensitive material. The menu bar icon changes to a pause symbol. 继续记录 resumes capture without importing what you copied while paused.
+- **Pause.** Click the lower-left pause button or choose 暂停记录 in Preferences → Actions before copying sensitive material. The menu bar icon changes to a pause symbol. 继续记录 resumes capture without importing what you copied while paused.
 - **Storage.** History resides in an unencrypted SQLite database at `~/Library/Application Support/ClipCove/history.db`. ClipCove does not upload or sync clips. Thumbnails are cached in memory. Quick Look may maintain its own cache. Some concealed, temporary and autogenerated items are ignored, but secrets are not always marked. Polling every 0.45 seconds can miss rapid changes.
 
 ## Permissions, login and updates

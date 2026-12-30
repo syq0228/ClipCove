@@ -1,31 +1,86 @@
 <p align="center"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.6/Assets/ClipCove.png" width="108" alt="ClipCove"></p>
 <h1 align="center">ClipCove</h1>
 <p align="center">按 <kbd>⌥ V</kbd> 找回复制过的文字、截图和文件。</p>
-<p align="center">简体中文 · <a href="README.en.md">English</a>　·　v1.1.6　·　macOS 14+　·　MIT</p>
+<p align="center">简体中文 · <a href="README.en.md">English</a>　·　v1.2.2　·　macOS 14+　·　MIT</p>
 
 <p align="center">
-  <a href="https://github.com/syq0228/ClipCove/releases/download/v1.1.6/ClipCove-arm64.dmg"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.6/Assets/README/arm64.svg" width="154" alt="下载 Apple Silicon · arm64 DMG"></a>
-  <a href="https://github.com/syq0228/ClipCove/releases/download/v1.1.6/ClipCove-x86_64.dmg"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.6/Assets/README/x86_64.svg" width="154" alt="下载 Intel Mac · x86_64 DMG"></a>
+  <a href="https://github.com/syq0228/ClipCove/releases/download/v1.2.2/ClipCove-arm64.dmg"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.2.2/Assets/README/arm64.svg" width="154" alt="下载 Apple Silicon · arm64 DMG"></a>
+  <a href="https://github.com/syq0228/ClipCove/releases/download/v1.2.2/ClipCove-x86_64.dmg"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.2.2/Assets/README/x86_64.svg" width="154" alt="下载 Intel Mac · x86_64 DMG"></a>
 </p>
 <p align="center">
-  <a href="https://github.com/syq0228/ClipCove/releases/tag/v1.1.6">安装指南与校验文件</a>　·　<a href="https://github.com/syq0228/ClipCove/releases/tag/v1.1.3">上一版 v1.1.3</a>　·　<a href="https://github.com/syq0228/ClipCove/releases">所有版本</a>
+  <a href="https://github.com/syq0228/ClipCove/releases/tag/v1.2.2">安装指南与校验文件</a>　·　<a href="https://github.com/syq0228/ClipCove/releases/tag/v1.1.6">上一版 v1.1.6</a>　·　<a href="https://github.com/syq0228/ClipCove/releases">所有版本</a>
 </p>
 
-<p align="center">
-  <img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.6/Assets/README/light.png" width="48%" alt="浅色全高侧栏，含文档、视频、截图和置顶富文本">
-  <img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.6/Assets/README/dark.png" width="48%" alt="深色全高侧栏，含四文件拼图和不同卡片高度">
-</p>
-<p align="center"><sub>浅色 · 多行文本与文件缩略图　　　　深色 · 放大的四文件拼图</sub><br><sub>v1.1.0 实拍，展示同一组 18 条记录在两种外观下的布局。点击图片查看原图。</sub></p>
+> **v1.2.2** 提供独立偏好设置、21 种界面语言和按内容调整高度的历史卡片。
 
-**v1.1.6**　现在可以在同一张卡片里预览中文正文、标题、公式和表格。[复制示例试一试](#latex-文档片段)
+## 🖥️ 界面演示
+
+<p align="center"><img src="Assets/README/v1.2/history.png" width="354" alt="ClipCove 竖向剪贴板历史实拍，展示文字换行和图片大图"></p>
+
+<p align="center"><sub>v1.2.1 实拍 · 文字按内容换行，图片等比大图显示。截图使用用户提供的界面图片和文字。</sub></p>
+
+## ⚙️ 独立偏好设置
+
+<p align="center"><img src="Assets/README/v1.2/settings-0.png" width="404" alt="v1.2.2 通用设置"></p>
+
+| 页面 | 设置内容 |
+| --- | --- |
+| 🎛️ 通用 | 语言、外观、停靠位置、登录启动和历史上限 |
+| ⌨️ 操作 | 快捷键、自动粘贴、权限和暂停计时 |
+| 🖼️ 预览 | 最大宽度、文字与图片高度、纯文本显示 |
+| 🚫 忽略 | 选择前台时暂停记录的应用 |
+| 📁 文件夹 | 打开历史、图片缓存和更新目录 |
+| 🔄 更新 | 自动检查、手动检查及发布页 |
+
+<details><summary>🔍 查看预览设置、操作、文件夹与更新页面</summary>
+
+<p align="center"><img src="Assets/README/v1.2/settings-2.png" width="404" alt="预览大小设置"></p>
+<p align="center"><img src="Assets/README/v1.2/settings-1.png" width="404" alt="操作设置"></p>
+<p align="center"><img src="Assets/README/v1.2/settings-4.png" width="404" alt="本机文件夹设置"></p>
+<p align="center"><img src="Assets/README/v1.2/settings-5.png" width="404" alt="更新设置"></p>
+
+</details>
+
+## 🌐 21 种界面语言
+
+按 **⌥ V** 打开面板，点击右下角 **⚙️ → 通用 → 语言**。选择「跟随系统」或直接选择语言，设置页和主要界面即时切换。
+
+简体中文 · 繁體中文 · English · 日本語 · 한국어 · Français · Deutsch · Español · Português · Italiano · Русский · Nederlands · Türkçe · Polski · Українська · Tiếng Việt · Bahasa Indonesia · ไทย · हिन्दी · العربية · Svenska
+
+部分详细提示目前使用中文或英文。README 正文提供 [简体中文](README.md) 和 [English](README.en.md) 两种版本。
+
+**LaTeX**　现在可以在同一张卡片里预览中文正文、标题、公式和表格。[复制示例试一试](#latex-文档片段)
 
 [识别类型与预览](#文本类型与离线预览) · [原始路径与图片缓存](#在访达中定位原始路径) · [快捷键](#快捷键)
+
+## 偏好设置
+
+按 ⌥ V，点击右下角齿轮，或在面板中按 ⌘ , 。偏好设置独立于历史窗口。点击顶部图标可切换页面。
+
+| 页面 | 功能 |
+| --- | --- |
+| 通用 | 语言、主题、靠左或靠右、登录启动、历史上限、清空和退出 |
+| 操作 | 快捷键、自动粘贴、权限管理、暂停与定时恢复 |
+| 预览 | 最大宽度、文字和图片最大高度、纯文本模式、恢复全高和默认设置 |
+| 忽略 | 选择在前台时暂停记录的应用 |
+| 文件夹 | 打开本机历史、图片缓存、更新目录 |
+| 更新 | 版本、自动检查、手动更新和 GitHub 发布页 |
+
+主界面和设置页支持 21 种语言，默认跟随系统。部分详细提示使用中文或英文。默认窗口宽 354 pt，内容宽 342 pt。文字按可用宽度自动换行，预览正文默认最高 200 pt，图片等比放大，默认最高 320 pt。手调高度优先，双击卡片底部短横线可恢复自动布局。右键可读完整原文。左下角暂停或恢复，右下角星标切换单条置顶。
+
+## 1.1.7
+
+- 新记录进入时保留当前选择。置顶至少留出一个普通名额，旧版已全部置顶时临时多保留一条普通记录。
+- 右键文字可查看完整原文或指定预览格式。支持 Markdown 表格、任务列表、删除线和分式矩阵混排。列数不匹配的表格提示查看源码。
+- 可定时暂停 5、15 或 60 分钟，也可选择哪些应用在前台时暂停。判断依据为轮询时的前台应用，不能识别所有后台来源。敏感操作前仍建议手动暂停。
+- 新保存的本地图片来源会检查文件元数据。原件变化时优先显示已保存的 PNG。
+- 历史数据库仍为本机明文。更新助手会在确认新版启动出错或初始化前退出时尝试恢复旧应用。不会自动覆盖仍在运行的版本。
 
 ## 三步取回刚才复制的内容
 
 1. **呼出**　按 <kbd>⌥ V</kbd> 或点击菜单栏的剪贴板图标，面板会贴在鼠标所在屏幕左侧。首次使用请先复制一段新内容。
 2. **查找**　直接输入文字或文件名，列表会忽略大小写筛选并突出显示匹配内容。按 ↑ 或 ↓ 选择记录。搜索依据是文字和显示名称，不会识别图片中的字或搜索文档正文。
-3. **粘贴**　单击卡片或按回车，ClipCove 会把选中内容放回剪贴板，收起面板并返回原应用。按 <kbd>⌘ V</kbd> 粘贴。也可以在齿轮菜单开启「选中后自动粘贴」。
+3. **粘贴**　单击卡片或按回车，ClipCove 会把选中内容放回剪贴板，收起面板并返回原应用。按 <kbd>⌘ V</kbd> 粘贴。也可以在偏好设置 → 操作中开启「选中后自动粘贴」。
 
 点击面板外部可以直接收起，不改变剪贴板，也不会把焦点抢回上一个应用。重新呼出会清空搜索词。设置菜单、确认弹窗和调整窗口高度时不会触发误关。
 
@@ -154,8 +209,8 @@ ClipCove 在本机近似排版，不运行 TeX 引擎、不加载宏包或外部
 | 想调整的部分 | 操作 | 生效范围 |
 | --- | --- | --- |
 | 整个面板的高度 | 拖动底边。选「窗口高度：铺满左侧」恢复全高 | 记住上次高度，默认避开菜单栏和程序坞 |
-| 整列卡片的宽度 | 齿轮 → 默认预览宽度。拖动滑块实时预览或输入整数，点击保存 | 320–1200 pt，默认 442 pt。取消会还原，窄屏自动适配 |
-| 单条卡片（多文件组除外） | 上下拖动卡片底部短横线，双击恢复默认 | 48–480 pt，默认 64 pt。搜索、置顶和重启后保留 |
+| 整列卡片的宽度 | 偏好设置 → 预览 → 默认最大宽度。拖动滑块实时预览或输入整数，点击保存 | 320–1200 pt，默认 342 pt。取消会还原，窄屏自动适配 |
+| 单条卡片（多文件组除外） | 上下拖动卡片底部短横线，双击恢复默认 | 手动 76–480 pt，默认自动适配。搜索、置顶和重启后保留 |
 | 界面外观 | 齿轮 → 跟随系统、深色或浅色 | 立即切换面板外观 |
 
 <p align="center"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.6/Assets/README/width.png" width="296" alt="默认预览宽度设置，滑块、数字输入和恢复默认按钮"></p>
@@ -167,9 +222,9 @@ ClipCove 在本机近似排版，不运行 TeX 引擎、不加载宏包或外部
 <p align="center"><img src="https://raw.githubusercontent.com/syq0228/ClipCove/v1.1.6/Assets/README/limit.png" width="302" alt="历史记录上限设置，默认 100 条"></p>
 
 - **去重与置顶**　重复复制的内容合并为一条。点击图钉、按 ⌃ 回车或按住 Control 单击卡片切换置顶。置顶记录排在前面，超过上限时先移除最旧的未置顶记录。
-- **设置上限**　齿轮 → 历史记录上限。默认 100 条，范围 1–10000，必须大于当前置顶数量。调低上限涉及删除时会先请求确认。
+- **设置上限**　偏好设置 → 通用 → 历史记录上限。默认 100 条，范围 1–10000，必须大于当前置顶数量。调低上限涉及删除时会先请求确认。
 - **删除与清空**　卡片右侧 × 删除单条，包括置顶条目。顶部垃圾桶在确认后清空全部未置顶记录，保留置顶项和系统剪贴板。右上角的圆圈 × 只隐藏面板。
-- **暂停记录**　复制密码、验证码或机密信息前，在齿轮菜单选择「暂停记录」。菜单栏图标会变成暂停符号。选择「继续记录」后只捕获接下来的变化，不补录暂停期间的内容。
+- **暂停记录**　复制密码、验证码或机密信息前，点击面板左下角暂停按钮，或在偏好设置 → 操作中选择「暂停记录」。菜单栏图标会变成暂停符号。选择「继续记录」后只捕获接下来的变化，不补录暂停期间的内容。
 - **本机存储**　历史保存在未加密的 SQLite 数据库 `~/Library/Application Support/ClipCove/history.db`。应用不上传或同步剪贴板。缩略图在内存中缓存，系统快速查看可能另有缓存。应用会忽略部分带保密、临时或自动生成标记的内容，但无法识别所有敏感信息。约每 0.45 秒检查一次剪贴板，短时间连续复制可能漏掉中间内容。
 
 ## 权限、登录启动与更新
@@ -188,7 +243,7 @@ ClipCove 在本机近似排版，不运行 TeX 引擎、不加载宏包或外部
 
 | 操作 | 按键 |
 | --- | --- |
-| 打开或收起 | ⌥ V。齿轮菜单可改为 ⇧ ⌘ V、⌃ ⌥ V 或 ⌥ ⌘ V |
+| 打开或收起 | ⌥ V。偏好设置 → 操作可改为 ⇧ ⌘ V、⌃ ⌥ V 或 ⌥ ⌘ V |
 | 查找、切换选中项 | 直接输入，↑ / ↓ |
 | 取回、粘贴 | 回车或单击，随后 ⌘ V |
 | 切换置顶 | ⌃ 回车 |
