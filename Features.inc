@@ -39,32 +39,41 @@
     if(!auxiliaryWindows)auxiliaryWindows=[NSMutableArray array];
     NSIndexSet *closed=[auxiliaryWindows indexesOfObjectsPassingTest:^BOOL(NSWindowController *c,NSUInteger i,BOOL *stop){return !c.window.visible;}];
     [auxiliaryWindows removeObjectsAtIndexes:closed];
-    StickerController *controller=[[StickerController alloc]initWithImage:image];[auxiliaryWindows addObject:controller];[controller showWindow:nil];[NSApp activateIgnoringOtherApps:YES];
+    StickerController *controller=[[StickerController alloc]initWithImage:image appearance:win.appearance];
+    [auxiliaryWindows addObject:controller];[controller showWindow:nil];[NSApp activateIgnoringOtherApps:YES];
 }
 -(NSImage*)textSticker:(NSString*)text rich:(NSAttributedString*)rich{
     if(!rich.length && !text.length)return nil;
-    NSAttributedString *content=rich.length?rich:[[NSAttributedString alloc]initWithString:text attributes:@{
-        NSFontAttributeName:[NSFont systemFontOfSize:16],NSForegroundColorAttributeName:NSColor.labelColor}];
-    if(content.length>12000)content=[content attributedSubstringFromRange:[content.string rangeOfComposedCharacterSequencesForRange:NSMakeRange(0,12000)]];
+    BOOL dark=darkAppearance(win.effectiveAppearance);
+    BOOL glass=!dark || hasChromaticText(rich);
+    NSMutableAttributedString *content=rich.length?(glass?[readableRichText(rich) mutableCopy]:[rich mutableCopy]):[[NSMutableAttributedString alloc]initWithString:text attributes:@{
+        NSFontAttributeName:[NSFont systemFontOfSize:16],NSForegroundColorAttributeName:dark?NSColor.whiteColor:NSColor.blackColor}];
+    if(dark && !glass){
+        [content removeAttribute:NSBackgroundColorAttributeName range:NSMakeRange(0,content.length)];
+        [content addAttribute:NSForegroundColorAttributeName value:NSColor.whiteColor range:NSMakeRange(0,content.length)];
+    }
+    if(content.length>12000)content=[[content attributedSubstringFromRange:[content.string rangeOfComposedCharacterSequencesForRange:NSMakeRange(0,12000)]] mutableCopy];
     NSStringDrawingOptions opts=NSStringDrawingUsesLineFragmentOrigin|NSStringDrawingUsesFontLeading|NSStringDrawingTruncatesLastVisibleLine;
     NSRect measure=[content boundingRectWithSize:NSMakeSize(620,2000) options:opts];
     NSSize size=NSMakeSize(MIN(652,MAX(100,ceil(NSWidth(measure))+34)),MIN(2032,MAX(48,ceil(NSHeight(measure))+32)));
-    NSImage *image=[[NSImage alloc]initWithSize:size];[image lockFocus];
-    [NSColor.textBackgroundColor setFill];NSRectFill(NSMakeRect(0,0,size.width,size.height));
+    NSImage *image=glass?[[PaperStickerImage alloc]initWithSize:size]:[[NSImage alloc]initWithSize:size];[image lockFocus];
+    NSColor *paper=glass?NSColor.clearColor:NSColor.blackColor;
+    [paper setFill];NSRectFill(NSMakeRect(0,0,size.width,size.height));
     [content drawWithRect:NSMakeRect(16,16,size.width-32,size.height-32) options:opts];[image unlockFocus];
     return image;
 }
 -(void)pinText:(NSString*)text rich:(NSAttributedString*)rich kind:(NSString*)kind{
-    if(text.length>24000 || [@[@"文本",@"富文本",@"链接",@"邮箱"] containsObject:kind]){
+    if(hasChromaticText(rich) || text.length>24000 || [@[@"文本",@"富文本",@"链接",@"邮箱"] containsObject:kind]){
         [self openStickerImage:[self textSticker:text rich:rich]];return;
     }
     if(!renderer)renderer=[TextRenderer new];
     __weak App *owner=self;
-    [renderer renderSticker:text kind:kind completion:^(NSImage *rendered){
+    BOOL dark=darkAppearance(win.effectiveAppearance);
+    [renderer renderSticker:text kind:kind dark:dark completion:^(NSImage *rendered){
         if(!rendered){[owner openStickerImage:[owner textSticker:text rich:rich]];return;}
         NSSize size=NSMakeSize(rendered.size.width+28,rendered.size.height+24);
-        NSImage *image=[[NSImage alloc]initWithSize:size];[image lockFocus];
-        [NSColor.whiteColor setFill];NSRectFill(NSMakeRect(0,0,size.width,size.height));
+        NSImage *image=dark?[[NSImage alloc]initWithSize:size]:[[PaperStickerImage alloc]initWithSize:size];[image lockFocus];
+        [(dark?NSColor.blackColor:NSColor.clearColor) setFill];NSRectFill(NSMakeRect(0,0,size.width,size.height));
         [rendered drawAtPoint:NSMakePoint(14,12) fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1];
         [image unlockFocus];[owner openStickerImage:image];
     }];
@@ -88,6 +97,7 @@
     }];
 }
 -(void)pinClipboard{
+    if(guide){[self showPanel];return;}
     NSPasteboard *board=pb ?: NSPasteboard.generalPasteboard;
     NSArray *urls=[board readObjectsForClasses:@[NSURL.class] options:@{NSPasteboardURLReadingFileURLsOnlyKey:@YES}];
     if(urls.count){[self pinFiles:[urls valueForKey:@"path"]];return;}
@@ -105,37 +115,6 @@
     NSAlert *a=[NSAlert new];a.messageText=dual(@"剪贴板没有可贴图的内容",@"Nothing to pin");
     a.informativeText=dual(@"请先复制文字、图片或文件。",@"Copy text, an image or files first.");[a runModal];
 }
--(void)startScreenCapture{
-    if(capturingScreen)return;
-    if(!CGPreflightScreenCaptureAccess()){
-        CGRequestScreenCaptureAccess();
-        NSAlert *notice=[NSAlert new];notice.messageText=dual(@"需要屏幕录制权限",@"Screen recording permission required");notice.informativeText=dual(@"请在系统设置中允许 ClipCove 录制屏幕，然后重新启动应用并按 ⌥1。",@"Allow ClipCove in Screen Recording settings, restart the app, then press Option-1.");[notice runModal];return;
-    }
-    NSScreen *screen=NSScreen.mainScreen ?: NSScreen.screens.firstObject;
-    for(NSScreen *candidate in NSScreen.screens)if(NSPointInRect(NSEvent.mouseLocation,candidate.frame)){screen=candidate;break;}
-    if(!screen){NSBeep();return;}capturingScreen=YES;if(win.visible)[self dismissPanel];
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,200*NSEC_PER_MSEC),dispatch_get_main_queue(),^{
-        NSNumber *number=screen.deviceDescription[@"NSScreenNumber"];CGImageRef capture=CGDisplayCreateImage((CGDirectDisplayID)number.unsignedIntValue);
-        if(!capture){self->capturingScreen=NO;NSAlert *a=[NSAlert new];a.messageText=dual(@"无法读取屏幕",@"Screen capture failed");a.informativeText=dual(@"请检查屏幕录制权限并重试。",@"Check screen recording permission and try again.");[a runModal];return;}
-        NSImage *image=[[NSImage alloc]initWithCGImage:capture size:screen.frame.size];CGImageRelease(capture);
-        CaptureOverlayController *overlay=[[CaptureOverlayController alloc]initWithScreen:screen image:image];
-        if(!self->auxiliaryWindows)self->auxiliaryWindows=[NSMutableArray array];[self->auxiliaryWindows addObject:overlay];
-        __weak CaptureOverlayController *weakOverlay=overlay;
-        overlay.completion=^(NSImage *result,NSRect frame,NSInteger action){
-            self->capturingScreen=NO;CaptureOverlayController *old=weakOverlay;if(old)[self->auxiliaryWindows removeObject:old];if(!result)return;
-            if(action==0 || action==1){
-                StickerWindow *window=[[StickerWindow alloc]initWithContentRect:frame styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
-                StickerController *sticker=[[StickerController alloc]initWithImage:result window:window];[self->auxiliaryWindows addObject:sticker];[sticker showWindow:nil];[window makeKeyAndOrderFront:nil];
-                if(action==0)[sticker toggleEditing:nil];return;
-            }
-            if(action==2){[self->pb clearContents];[self->pb writeObjects:@[result]];self->last=self->pb.changeCount;return;}
-            if(action==3){NSSavePanel *panel=[NSSavePanel savePanel];panel.nameFieldStringValue=@"ClipCove.png";if([panel runModal]!=NSModalResponseOK)return;
-                NSBitmapImageRep *rep=[[NSBitmapImageRep alloc]initWithData:result.TIFFRepresentation];NSData *data=[rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];NSError *error=nil;
-                if(!data || ![data writeToURL:panel.URL options:NSDataWritingAtomic error:&error]){if(error)[NSApp presentError:error];else NSBeep();}}
-        };
-        [overlay showWindow:nil];[NSApp activateIgnoringOtherApps:YES];[overlay.window makeKeyAndOrderFront:nil];[overlay.window makeFirstResponder:overlay.window.contentView.subviews.firstObject];
-    });
-}
 -(void)stickerFromRow:(NSView*)sender{
     NSInteger i=[table rowForView:sender];if(i<0 || i>=rows.size())return;
     const auto &entry=rows[i];
@@ -145,15 +124,19 @@
     try{mode=store->mode(entry.content);}catch(...){[self fail];return;}
     if(!testing && [prefs boolForKey:@"plainView"])mode=@"文本";
     BOOL formatted=entry.kind==ClipKind::RichText;
-    [self pinText:source rich:formatted&&!mode?[self styledText:entry]:nil kind:mode ?: detectText(source,formatted)];
+    [self pinText:source rich:formatted&&(!mode || [mode isEqual:@"富文本"])?[self styledText:entry]:nil kind:mode ?: detectText(source,formatted)];
 }
 -(void)finishPinPreview:(StickerPinButton*)sender image:(NSImage*)image{
     StickerWindow *window=(StickerWindow*)sender.window;
     if(!window || !image){sender.hidden=NO;NSBeep();return;}
+    if(!sender.stickerImage && [window.contentView.subviews.firstObject isKindOfClass:PreviewBackdrop.class]){
+        NSImage *paper=[[PaperStickerImage alloc]initWithSize:image.size];
+        [paper addRepresentations:image.representations];image=paper;
+    }
     NSWindowController *old=window.windowController;
     StickerController *controller=[[StickerController alloc]initWithImage:image window:window];
     [auxiliaryWindows removeObject:old];[auxiliaryWindows addObject:controller];
-    [window makeKeyAndOrderFront:nil];[window makeFirstResponder:window.contentView.subviews.firstObject];
+    [window makeKeyAndOrderFront:nil];[window makeFirstResponder:window.contentView.subviews.lastObject];
 }
 -(void)stickerFromPreview:(StickerPinButton*)sender{
     StickerWindow *window=(StickerWindow*)sender.window;if(!window)return;
@@ -166,9 +149,14 @@
             if(!image){sender.hidden=NO;NSBeep();return;}[self finishPinPreview:sender image:image];
         }];return;
     }
-    NSBitmapImageRep *rep=[box bitmapImageRepForCachingDisplayInRect:box.bounds];
-    if(rep)[box cacheDisplayInRect:box.bounds toBitmapImageRep:rep];
-    NSImage *image=rep?[[NSImage alloc]initWithSize:box.bounds.size]:nil;if(rep)[image addRepresentation:rep];
+    NSView *content=nil;
+    for(NSView *child in box.subviews){
+        if(child!=sender && ![child isKindOfClass:PreviewBackdrop.class]){content=child;break;}
+    }
+    NSBitmapImageRep *rep=[content bitmapImageRepForCachingDisplayInRect:content.bounds];
+    if(rep)[content cacheDisplayInRect:content.bounds toBitmapImageRep:rep];
+    NSImage *image=rep?[[NSImage alloc]initWithSize:content.bounds.size]:nil;
+    if(rep)[image addRepresentation:rep];
     [self finishPinPreview:sender image:image];
 }
 -(void)showLargePreview:(NSInteger)i{
@@ -188,6 +176,7 @@
         previewSize=NSMakeSize(MIN(maxW,MAX(180,ceil(line.size.width)+40)),MIN(maxH,MAX(65,ceil(line.size.height)+40)));
     }
     StickerWindow *window=[[StickerWindow alloc]initWithContentRect:NSMakeRect(0,0,previewSize.width,previewSize.height) styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
+    window.appearance=win.appearance;
     window.title=dual(@"预览",@"Preview");window.releasedWhenClosed=NO;window.hasShadow=YES;[window center];
     __weak NSWindow *weakWindow=window;
     window.spaceAction=^{NSWindow *target=weakWindow;if(!target)return;NSRect f=target.frame;NSRect small=NSInsetRect(f,f.size.width*.04,f.size.height*.04);[NSAnimationContext runAnimationGroup:^(NSAnimationContext *context){context.duration=.18;context.timingFunction=[CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];[target.animator setFrame:small display:YES];target.animator.alphaValue=0;} completionHandler:^{[target close];}];};
@@ -195,6 +184,8 @@
     if(!auxiliaryWindows)auxiliaryWindows=[NSMutableArray array];
     NSIndexSet *closed=[auxiliaryWindows indexesOfObjectsPassingTest:^BOOL(NSWindowController *c,NSUInteger idx,BOOL *stop){return !c.window.visible;}];[auxiliaryWindows removeObjectsAtIndexes:closed];[auxiliaryWindows addObject:controller];
     NSView *box=window.contentView;
+    BOOL dark=darkAppearance(window.effectiveAppearance);
+    if(!dark)addPreviewBackdrop(window);
     if(e.kind==ClipKind::Image){
         NSImage *image=[[NSImage alloc]initWithData:[self imageData:e]];
         NSImageView *v=[[NSImageView alloc]initWithFrame:box.bounds];v.autoresizingMask=NSViewWidthSizable|NSViewHeightSizable;v.image=image;v.imageScaling=NSImageScaleProportionallyUpOrDown;[box addSubview:v];
@@ -203,30 +194,52 @@
         NSURL *file=[NSURL fileURLWithPath:pathsFor(e).firstObject ?: @"/"];
         QLPreviewView *v=[[QLPreviewView alloc]initWithFrame:box.bounds style:QLPreviewViewStyleNormal];v.autoresizingMask=NSViewWidthSizable|NSViewHeightSizable;v.previewItem=(id<QLPreviewItem>)file;[box addSubview:v];[v refreshPreviewItem];
     }else{
-        NSString *kind=detectText(title,e.kind==ClipKind::RichText);
-        BOOL renderable=![@[@"文本",@"富文本",@"链接",@"邮箱"] containsObject:kind];
+        NSString *mode=nil;try{mode=store->mode(e.content);}catch(...){[self fail];return;}
+        if(!testing && [prefs boolForKey:@"plainView"])mode=@"文本";
+        NSString *kind=mode ?: detectText(title,e.kind==ClipKind::RichText);
+        NSAttributedString *styled=e.kind==ClipKind::RichText && (!mode || [mode isEqual:@"富文本"])?[self styledText:e]:nil;
+        BOOL colored=hasChromaticText(styled);
+        if(dark)window.backgroundColor=NSColor.blackColor;
+        BOOL renderable=!colored && ![@[@"文本",@"富文本",@"链接",@"邮箱"] containsObject:kind];
         if(renderable){
             PreviewWebController *webController=[[PreviewWebController alloc]initWithWindow:window source:title kind:syntaxName(kind)];
             [auxiliaryWindows removeLastObject];[auxiliaryWindows addObject:webController];controller=webController;
         }else{
             NSScrollView *sc=[[NSScrollView alloc]initWithFrame:box.bounds];sc.autoresizingMask=NSViewWidthSizable|NSViewHeightSizable;sc.hasVerticalScroller=YES;
             NSTextView *v=[[NSTextView alloc]initWithFrame:sc.bounds];v.editable=NO;v.selectable=YES;v.verticallyResizable=YES;v.textContainer.widthTracksTextView=YES;v.textContainerInset=NSMakeSize(16,16);
-            NSAttributedString *rich=e.kind==ClipKind::RichText?[self styledText:e]:nil;
-            if(rich.length)[v.textStorage setAttributedString:rich];else {v.font=[NSFont systemFontOfSize:15];v.string=title;}
+            NSAttributedString *rich=styled;
+            if(!dark || colored){
+                if(dark)addPreviewBackdrop(window);
+                sc.drawsBackground=NO;v.drawsBackground=NO;v.appearance=[NSAppearance appearanceNamed:NSAppearanceNameAqua];
+                if(rich.length)rich=readableRichText(rich);
+            }else if(dark){
+                sc.backgroundColor=NSColor.blackColor;v.backgroundColor=NSColor.blackColor;
+                if(rich.length){
+                    NSMutableAttributedString *white=rich.mutableCopy;
+                    [white removeAttribute:NSBackgroundColorAttributeName range:NSMakeRange(0,white.length)];
+                    [white addAttribute:NSForegroundColorAttributeName value:NSColor.whiteColor range:NSMakeRange(0,white.length)];
+                    rich=white;
+                }
+            }
+            if(rich.length)[v.textStorage setAttributedString:rich];else {
+                v.font=[NSFont systemFontOfSize:15];v.string=title;
+                v.textColor=dark && v.drawsBackground?NSColor.whiteColor:NSColor.blackColor;
+            }
             sc.documentView=v;[box addSubview:sc];
         }
     }
     StickerPinButton *pin=[[StickerPinButton alloc]initWithFrame:NSMakeRect(NSWidth(box.bounds)-36,NSHeight(box.bounds)-36,28,28)];pin.image=icon(@"pin");pin.bordered=NO;pin.target=self;pin.action=@selector(stickerFromPreview:);pin.toolTip=dual(@"置顶贴图",@"Pin as sticker");pin.autoresizingMask=NSViewMinXMargin|NSViewMinYMargin;
     if(e.kind==ClipKind::Image)pin.stickerImage=[[NSImage alloc]initWithData:[self imageData:e]];
+    if([box.subviews.firstObject isKindOfClass:PreviewBackdrop.class])pin.contentTintColor=NSColor.darkGrayColor;
     [box addSubview:pin];
     NSRect finalFrame=window.frame;NSRect initialFrame=NSInsetRect(finalFrame,finalFrame.size.width*.04,finalFrame.size.height*.04);
     [window setFrame:initialFrame display:NO];window.alphaValue=0;[controller showWindow:nil];[window makeKeyWindow];[NSApp activateIgnoringOtherApps:YES];
     [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context){context.duration=.18;context.timingFunction=[CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];[window.animator setFrame:finalFrame display:YES];window.animator.alphaValue=1;} completionHandler:nil];
 }
 -(void)batchAction:(NSButton*)sender{
-    if(!batchMode){batchMode=YES;table.allowsMultipleSelection=YES;[table deselectAll:nil];sender.title=dual(@"完成",@"Done");return;}
+    if(!batchMode){batchMode=YES;table.allowsMultipleSelection=YES;[table deselectAll:nil];sender.title=dual(@"完成",@"Done");[self layoutPanelControls];return;}
     NSIndexSet *indexes=table.selectedRowIndexes;
-    if(!indexes.count){batchMode=NO;table.allowsMultipleSelection=NO;sender.title=dual(@"多选",@"Select");return;}
+    if(!indexes.count){batchMode=NO;table.allowsMultipleSelection=NO;sender.title=dual(@"多选",@"Select");[self layoutPanelControls];return;}
     NSMutableArray *items=[NSMutableArray array];
     [indexes enumerateIndexesUsingBlock:^(NSUInteger i,BOOL *stop){
         if(i<self->rows.size()){
@@ -259,6 +272,7 @@
     }
 }
 -(void)nextSequence:(id)sender{
+    if(guide){[self showPanel];return;}
     if(sequenceIndex>=sequence.count){sequence=nil;sequenceIndex=0;NSBeep();return;}
     NSString *item=sequence[sequenceIndex++];
     [pb clearContents];[pb setString:item forType:NSPasteboardTypeString];last=pb.changeCount;

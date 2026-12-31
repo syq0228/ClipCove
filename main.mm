@@ -10,8 +10,84 @@
 #include "core/Hash.hpp"
 #include "RichPreview.hpp"
 #include "TextPreview.hpp"
+static BOOL darkAppearance(NSAppearance *appearance){
+    return [[appearance bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua,NSAppearanceNameDarkAqua]] isEqual:NSAppearanceNameDarkAqua];
+}
+static NSString *const glassPreference=@"disablePreviewGlass";
+static NSString *const glassChanged=@"ClipCovePreviewGlassChanged";
+static BOOL glassEnabled(){
+    return ![NSUserDefaults.standardUserDefaults boolForKey:glassPreference];
+}
+
+@interface PreviewBackdrop : NSView
+-(void)applyGlass:(BOOL)enabled;
+@end
+@implementation PreviewBackdrop {
+    NSVisualEffectView *effect;
+    NSView *tint;
+}
+-(instancetype)initWithFrame:(NSRect)frame{
+    if(!(self=[super initWithFrame:frame]))return nil;
+    self.autoresizingMask=NSViewWidthSizable|NSViewHeightSizable;
+    tint=[[NSView alloc]initWithFrame:self.bounds];
+    tint.autoresizingMask=self.autoresizingMask;tint.wantsLayer=YES;
+    [self addSubview:tint];
+    [self applyGlass:glassEnabled()];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(refreshGlass:) name:glassChanged object:nil];
+    return self;
+}
+-(void)refreshGlass:(NSNotification*)note{[self applyGlass:glassEnabled()];}
+-(void)applyGlass:(BOOL)enabled{
+    if(enabled && !effect){
+        effect=[[NSVisualEffectView alloc]initWithFrame:self.bounds];
+        effect.appearance=[NSAppearance appearanceNamed:NSAppearanceNameAqua];
+        effect.material=NSVisualEffectMaterialSidebar;
+        effect.blendingMode=NSVisualEffectBlendingModeBehindWindow;
+        effect.state=NSVisualEffectStateActive;
+        effect.autoresizingMask=self.autoresizingMask;
+        [self addSubview:effect positioned:NSWindowBelow relativeTo:tint];
+    }else if(!enabled){
+        [effect removeFromSuperview];effect=nil;
+    }
+    tint.layer.backgroundColor=[NSColor colorWithWhite:1 alpha:enabled?.10:1].CGColor;
+}
+@end
+static void addPreviewBackdrop(NSWindow *window){
+    window.opaque=NO;window.backgroundColor=NSColor.clearColor;
+    [window.contentView addSubview:[[PreviewBackdrop alloc]initWithFrame:window.contentView.bounds]
+                       positioned:NSWindowBelow relativeTo:nil];
+}
+static BOOL hasChromaticText(NSAttributedString *source){
+    if(!source.length)return NO;
+    __block BOOL colored=NO;
+    [[NSAppearance appearanceNamed:NSAppearanceNameAqua] performAsCurrentDrawingAppearance:^{
+        [source enumerateAttribute:NSForegroundColorAttributeName inRange:NSMakeRange(0,source.length) options:0 usingBlock:^(id value,NSRange range,BOOL *stop){
+            if(![value isKindOfClass:NSColor.class])return;
+            NSColor *rgb=[value colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+            if(!rgb || rgb.alphaComponent<=.05)return;
+            CGFloat high=MAX(rgb.redComponent,MAX(rgb.greenComponent,rgb.blueComponent));
+            CGFloat low=MIN(rgb.redComponent,MIN(rgb.greenComponent,rgb.blueComponent));
+            if(high-low>.025){colored=YES;*stop=YES;}
+        }];
+    }];
+    return colored;
+}
+static NSAttributedString *readableRichText(NSAttributedString *source){
+    NSMutableAttributedString *copy=source.mutableCopy;
+    NSRange range=NSMakeRange(0,source.length);
+    [copy removeAttribute:NSBackgroundColorAttributeName range:range];
+    [[NSAppearance appearanceNamed:NSAppearanceNameAqua] performAsCurrentDrawingAppearance:^{
+        [source enumerateAttribute:NSForegroundColorAttributeName inRange:range options:0 usingBlock:^(id color,NSRange run,BOOL *stop){
+            NSColor *rgb=[color colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+            CGFloat high=MAX(rgb.redComponent,MAX(rgb.greenComponent,rgb.blueComponent));
+            CGFloat low=MIN(rgb.redComponent,MIN(rgb.greenComponent,rgb.blueComponent));
+            NSColor *ink=rgb && high-low>.025 && rgb.alphaComponent>.05?rgb:NSColor.blackColor;
+            [copy addAttribute:NSForegroundColorAttributeName value:ink range:run];
+        }];
+    }];
+    return copy;
+}
 #include "StickerCanvas.hpp"
-#include "ScreenshotOverlay.hpp"
 #include "Updates.hpp"
 #include <memory>
 #include <cassert>
@@ -29,6 +105,22 @@ static NSButton *button(id target,SEL action,NSString *symbol,NSString *tip,NSRe
     NSButton *b=[NSButton buttonWithImage:icon(symbol) target:target action:action];
     b.bordered=NO;b.frame=rect;b.toolTip=tip;b.accessibilityLabel=tip;
     return b;
+}
+static const UInt32 stickerDigits[]={kVK_ANSI_1,kVK_ANSI_2,kVK_ANSI_3,kVK_ANSI_4,kVK_ANSI_5,kVK_ANSI_6,kVK_ANSI_7,kVK_ANSI_8,kVK_ANSI_9};
+static const UInt32 stickerModifiers[]={optionKey,optionKey|shiftKey,optionKey|controlKey,optionKey|cmdKey};
+static NSArray<NSString*> *stickerChoices(){
+    static NSArray *titles;
+    if(!titles){
+        NSMutableArray *values=[NSMutableArray array];
+        for(NSString *prefix in @[@"⌥",@"⇧ ⌥",@"⌃ ⌥",@"⌥ ⌘"])
+            for(int digit=1;digit<=9;digit++)[values addObject:[NSString stringWithFormat:@"%@ %d",prefix,digit]];
+        titles=values.copy;
+    }
+    return titles;
+}
+static NSUInteger stickerChoice(){
+    NSUInteger index=[prefs integerForKey:@"stickerShortcut"];
+    return index<stickerChoices().count?index:0;
 }
 #include "Guide.hpp"
 // NUL prefix separates file selections from ordinary text and image hashes.
@@ -107,11 +199,12 @@ static void requestPasteAccess(){
 }
 
 static constexpr int defaultLimit=100;
-static constexpr int minPreviewWidth=320, defaultPreviewWidth=342, maxPreviewWidth=1200;
+static constexpr int minPreviewWidth=100, defaultPreviewWidth=342, maxPreviewWidth=1200;
+static constexpr int widthSliderMax=500, minCardHeight=10, heightSliderMax=300, maxCardHeight=480;
 static constexpr CGFloat sideInset=6;
 static int cardLimit(BOOL image){
     int val=testing?0:(int)[prefs integerForKey:image?@"maxImage":@"maxText"];
-    return val>=(image?150:100) && val<=480?val:(image?220:200);
+    return val>=minCardHeight && val<=maxCardHeight?val:(image?220:200);
 }
 static int checkedWidth(NSInteger value){
     return value>=minPreviewWidth && value<=maxPreviewWidth ? int(value) : 0;
@@ -183,6 +276,41 @@ static NSImageView *tile(NSRect r){
 
 // The grip occupies the bottom strip of each cell. Track on the table so a
 // recycled cell cannot turn a drag into a click on the next clipboard item.
+@interface PreferenceNumberCell : NSTextFieldCell
+@end
+@implementation PreferenceNumberCell
+-(NSRect)drawingRectForBounds:(NSRect)bounds{
+    NSRect rect=[super drawingRectForBounds:bounds];
+    CGFloat height=ceil([self.font ascender]-[self.font descender]+[self.font leading])+2;
+    if(NSHeight(rect)>height){
+        rect.origin.y=round(NSMidY(rect)-height/2);
+        rect.size.height=height;
+    }
+    return rect;
+}
+@end
+
+@interface ClipCardBackground : NSView
+@property(nonatomic,strong) NSColor *fillColor;
+@property(nonatomic) CGFloat fillOpacity;
+@end
+@implementation ClipCardBackground
+-(BOOL)wantsUpdateLayer{return YES;}
+-(void)viewDidMoveToWindow{
+    [super viewDidMoveToWindow];
+    if(self.window)[self updateLayer];
+}
+-(void)updateLayer{
+    [self.effectiveAppearance performAsCurrentDrawingAppearance:^{
+        self.layer.backgroundColor=[self.fillColor colorWithAlphaComponent:self.fillOpacity].CGColor;
+    }];
+}
+-(void)viewDidChangeEffectiveAppearance{
+    [super viewDidChangeEffectiveAppearance];
+    [self setNeedsDisplay:YES];
+}
+@end
+
 @interface PreviewGrip : NSView
 @end
 @implementation PreviewGrip
@@ -206,6 +334,10 @@ static NSImageView *tile(NSRect r){
 @property(nonatomic,copy) void (^resizeItem)(NSInteger,NSInteger,BOOL);
 @end
 @implementation PreviewTable
+-(void)viewDidChangeEffectiveAppearance{
+    [super viewDidChangeEffectiveAppearance];
+    if(self.window && self.dataSource)[self reloadData];
+}
 -(NSMenu*)menuForEvent:(NSEvent*)event{
     NSMenu *menu=self.fileMenu?self.fileMenu(event):nil;
     return menu ?: [super menuForEvent:event];
@@ -240,6 +372,7 @@ static NSImageView *tile(NSRect r){
     std::vector<ClipboardEntry> rows;
     NSWindow *win,*settingsWindow;
     GuideController *guide;
+    NSArray<NSString*> *guideCards;
     NSMutableArray *auxiliaryWindows;
     NSInteger category,sequenceIndex;
     BOOL batchMode,explicitSearch;
@@ -260,8 +393,8 @@ static NSImageView *tile(NSRect r){
     NSRunningApplication *previous;
     NSPasteboard *pb;
     NSInteger last;
-    EventHotKeyRef hot,sequenceHot,screenshotHot,stickerHot;
-    BOOL capturingScreen;
+    EventHotKeyRef hot,sequenceHot,stickerHot;
+    NSInteger registeredStickerKey;
     BOOL modal,paused,failed;
     NSURL *imageCache;
     NSMutableSet<NSString*> *cachedKeys;
@@ -272,14 +405,13 @@ static NSImageView *tile(NSRect r){
 -(void)toggle;
 -(void)showPanel;
 -(void)nextSequence:(id)sender;
--(void)startScreenCapture;
 -(void)pinClipboard;
 @end
 static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
     EventHotKeyID key={};
     if(GetEventParameter(event,kEventParamDirectObject,typeEventHotKeyID,nullptr,sizeof(key),nullptr,&key)!=noErr||key.signature!='ClCv')return eventNotHandledErr;
     App *app=(__bridge App*)ctx;
-    dispatch_async(dispatch_get_main_queue(),^{if(key.id==2)[app nextSequence:nil];else if(key.id==3)[app startScreenCapture];else if(key.id==4)[app pinClipboard];else [app toggle];});
+    dispatch_async(dispatch_get_main_queue(),^{if(key.id==2)[app nextSequence:nil];else if(key.id==4)[app pinClipboard];else if(key.id==1)[app toggle];});
     return noErr;
 }
 @implementation App
@@ -364,7 +496,7 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
         Query(store->db,"COMMIT").step();
         if(added)[self pruneImageCache];
         if(added && !c.text.empty())[styledClips removeObjectForKey:str(c.text)];
-        if(added&&win.visible)[self refreshKeepingSelection:YES];
+        if(added&&win.visible&&!guide)[self refreshKeepingSelection:YES];
     }catch(...){sqlite3_exec(store->db,"ROLLBACK",nullptr,nullptr,nullptr);[self fail];}
 }
 -(NSData*)imageData:(const ClipboardEntry&)e{
@@ -418,6 +550,7 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
 }
 -(void)refresh{[self refreshKeepingSelection:NO];}
 -(void)refreshKeepingSelection:(BOOL)keep{
+    if(guideCards)return;
     NSInteger selected=table.selectedRow;
     keep=keep && selected>=0 && selected<(NSInteger)rows.size();
     ClipboardEntry old;
@@ -751,18 +884,19 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
     CGFloat w=column.width,h=[self tableView:t heightOfRow:i];
     BOOL media=e.kind==ClipKind::Files || e.kind==ClipKind::Image;
     BOOL stacked=media && h>=150;
+    BOOL narrow=w<270;
     CGFloat tw=stacked?w-16:MIN(170.0,round((h-8)*10/7));
     CGFloat th=stacked?h-58:h-10, ty=stacked?54:7;
     CGFloat buttons=stacked?12:round((h-30)/2);
-    NSView *cell=[[NSView alloc]initWithFrame:NSMakeRect(0,0,w,h)];
+    ClipCardBackground *cell=[[ClipCardBackground alloc]initWithFrame:NSMakeRect(0,0,w,h)];
     cell.wantsLayer=YES;cell.layer.cornerRadius=10;
-    cell.layer.backgroundColor=[NSColor.labelColor colorWithAlphaComponent:0.055].CGColor;
+    cell.fillColor=NSColor.labelColor;cell.fillOpacity=.055;
     NSString *s=titleFor(e);
     NSString *forced=nil;
-    try{if(!media)forced=store->mode(e.content);}catch(...){[self fail];}
-    if(!media && !testing && [prefs boolForKey:@"plainView"])forced=@"文本";
+    try{if(!media && !guideCards)forced=store->mode(e.content);}catch(...){[self fail];}
+    if(!media && !guideCards && !testing && [prefs boolForKey:@"plainView"])forced=@"文本";
     NSString *kind=media?nil:(forced ?: detectText(s,e.kind==ClipKind::RichText));
-    NSString *appID=nil;try{appID=store->sourceApp(e.content);}catch(...){}
+    NSString *appID=nil;try{if(!guideCards)appID=store->sourceApp(e.content);}catch(...){}
     NSURL *sourceURL=appID.length?[NSWorkspace.sharedWorkspace URLForApplicationWithBundleIdentifier:appID]:nil;
     NSString *sourceName=sourceURL?[[NSFileManager.defaultManager displayNameAtPath:sourceURL.path] stringByDeletingPathExtension]:nil;
     BOOL special=!media && ![@[@"链接",@"邮箱",@"富文本",@"文本"] containsObject:kind];
@@ -773,7 +907,7 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
         NSImageView *im=tile(NSMakeRect(8,ty,tw,th));
         [cell addSubview:im];mainPhoto=im;
         NSString *key=str(e.content);
-        im.image=[thumbs objectForKey:key];
+        im.image=guideCards?NSApp.applicationIconImage:[thumbs objectForKey:key];
         if(!im.image){
             im.image=icon(@"photo");
             NSData *data=[self imageData:e];
@@ -808,7 +942,7 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
             if(pages>1){
                 for(int step:{-1,1}){
                     NSButton *b=button(self,@selector(pageFiles:),step<0?@"chevron.left":@"chevron.right",
-                        step<0?dual(@"上一页",@"Previous"):dual(@"下一页",@"Next"),NSMakeRect(w-(step<0?146:120),buttons,24,30));
+                        step<0?dual(@"上一页",@"Previous"):dual(@"下一页",@"Next"),narrow?NSMakeRect(w-(step<0?50:25),8,24,20):NSMakeRect(w-(step<0?146:120),buttons,24,30));
                     b.tag=step;b.enabled=step<0?e.gridPage>0:e.gridPage+1<pages;b.autoresizingMask=NSViewMinXMargin;
                     [cell addSubview:b];
                 }
@@ -826,9 +960,20 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
     const BOOL header=!media || big;
     const CGFloat numberSpace=i<9 ? 20 : 0;
     if(header){
-        BOOL dark=[[win.effectiveAppearance bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua,NSAppearanceNameDarkAqua]] isEqual:NSAppearanceNameDarkAqua];
-        NSView *surface=[[NSView alloc]initWithFrame:NSMakeRect(1,1,w-2,h-23)];
-        surface.wantsLayer=YES;surface.layer.backgroundColor=[NSColor.controlBackgroundColor colorWithAlphaComponent:.95].CGColor;
+        BOOL dark=darkAppearance(win.effectiveAppearance);
+        NSAttributedString *styled=(!forced && e.kind==ClipKind::RichText && !guideCards)?[self styledText:e]:nil;
+        BOOL glass=e.kind==ClipKind::RichText && (!forced || [forced isEqual:@"富文本"]) && hasChromaticText(styled);
+        if(glass)special=NO;
+        NSRect backgroundFrame=NSMakeRect(1,1,w-2,h-23);
+        NSView *surface=nil;
+        if(!dark || glass)surface=[[PreviewBackdrop alloc]initWithFrame:backgroundFrame];
+        else{
+            ClipCardBackground *solid=[[ClipCardBackground alloc]initWithFrame:backgroundFrame];
+            solid.wantsLayer=YES;
+            solid.fillColor=dark&&!media?NSColor.blackColor:NSColor.controlBackgroundColor;
+            solid.fillOpacity=dark&&!media?1:.95;
+            surface=solid;
+        }
         surface.autoresizingMask=NSViewWidthSizable|NSViewHeightSizable;
         [cell addSubview:surface positioned:NSWindowBelow relativeTo:nil];
         NSImageView *badge=[[NSImageView alloc]initWithFrame:NSMakeRect(7+numberSpace,h-18,14,14)];
@@ -840,7 +985,12 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
         type.frame=NSMakeRect(25+numberSpace,h-20,MIN(91,w*.25),17);type.autoresizingMask=NSViewWidthSizable;[cell addSubview:type];
         NSDate *when=[NSDate dateWithTimeIntervalSince1970:std::chrono::duration<double>(e.created_at.time_since_epoch()).count()];
         NSTextField *clock=label([NSDateFormatter localizedStringFromDate:when dateStyle:NSDateFormatterNoStyle timeStyle:NSDateFormatterShortStyle],11);
-        clock.alignment=NSTextAlignmentRight;clock.frame=NSMakeRect(w-141,h-19,63,16);
+        clock.alignment=NSTextAlignmentRight;clock.frame=NSMakeRect(MAX(0,w-141),h-19,63,16);
+        clock.hidden=narrow;badge.hidden=w<124;
+        if(narrow){
+            type.hidden=w<158;
+            [type setFrameSize:NSMakeSize(MIN(NSWidth(type.frame),MAX(0,w-78-NSMinX(type.frame))),17)];
+        }
         clock.autoresizingMask=NSViewMinXMargin;clock.toolTip=when.description;[cell addSubview:clock];
         NSString *meta=nil;
         if(big){
@@ -858,11 +1008,25 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
             l.frame=NSMakeRect(7,7,w-14,h-33);
             l.autoresizingMask=NSViewWidthSizable|NSViewHeightSizable;
             l.cell.usesSingleLineMode=NO;l.cell.wraps=YES;l.lineBreakMode=NSLineBreakByWordWrapping;l.maximumNumberOfLines=0;
-            NSMutableAttributedString *rich=[[NSMutableAttributedString alloc]initWithString:part attributes:@{NSFontAttributeName:l.font}];
-            if(!forced && e.kind==ClipKind::RichText)styleExcerpt(rich,[self styledText:e],range);
+            NSMutableAttributedString *rich=[[NSMutableAttributedString alloc]initWithString:part attributes:@{NSFontAttributeName:l.font,NSForegroundColorAttributeName:NSColor.labelColor}];
+            if(!forced && e.kind==ClipKind::RichText){
+                if(guideCards)[rich addAttribute:NSFontAttributeName value:[NSFont boldSystemFontOfSize:14] range:NSMakeRange(0,MIN(4,rich.length))];
+                else styleExcerpt(rich,styled,range);
+            }
+            if(glass){
+                l.appearance=[NSAppearance appearanceNamed:NSAppearanceNameAqua];
+                l.attributedStringValue=readableRichText(rich);
+            }else{
+                if(dark)[rich addAttribute:NSForegroundColorAttributeName value:NSColor.whiteColor range:NSMakeRange(0,rich.length)];
+                l.attributedStringValue=rich;
+            }
             NSRange found=[part rangeOfString:search.stringValue options:NSCaseInsensitiveSearch];
-            if(found.length)[rich addAttribute:NSBackgroundColorAttributeName value:[NSColor.systemYellowColor colorWithAlphaComponent:.45] range:found];
-            l.attributedStringValue=rich;[cell addSubview:l];
+            if(found.length){
+                NSMutableAttributedString *highlight=l.attributedStringValue.mutableCopy;
+                [highlight addAttribute:NSBackgroundColorAttributeName value:[NSColor.systemYellowColor colorWithAlphaComponent:.45] range:found];
+                l.attributedStringValue=highlight;
+            }
+            [cell addSubview:l];
             if(special && !search.stringValue.length && s.length<=24000){
                 if(!renderer)renderer=[TextRenderer new];
                 [renderer render:s kind:kind label:l dark:dark];
@@ -881,6 +1045,7 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
         CGFloat typeWidth=ceil([type.stringValue sizeWithAttributes:@{NSFontAttributeName:type.font}].width)+6;
         if(typeWidth<NSWidth(type.frame)){[type setFrameSize:NSMakeSize(typeWidth,17)];leading=NSMaxX(type.frame);}
         summary.frame=NSMakeRect(leading+4,h-19,MAX(12,NSMinX(clock.frame)-5-leading),15);summary.autoresizingMask=NSViewWidthSizable;[cell addSubview:summary];
+        summary.hidden=narrow;
         NSButton *pin=button(self,@selector(pin:),e.pinned?@"star.fill":@"star",L(e.pinned?@"unpin":@"pin"),NSMakeRect(w-50,h-22,24,22));
         pin.contentTintColor=e.pinned?NSColor.systemOrangeColor:NSColor.secondaryLabelColor;
         NSButton *remove=button(self,@selector(remove:),@"xmark",L(@"delete"),NSMakeRect(w-26,h-22,24,22));
@@ -893,11 +1058,17 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
         NSTextField *sub=label([NSDateFormatter localizedStringFromDate:when dateStyle:NSDateFormatterShortStyle timeStyle:NSDateFormatterShortStyle],11);
         sub.textColor=NSColor.secondaryLabelColor;sub.frame=NSMakeRect(left,9,MAX(40,w-left-right),17);
         sub.autoresizingMask=NSViewWidthSizable;[cell addSubview:sub];
-        NSButton *pin=button(self,@selector(pin:),e.pinned?@"star.fill":@"star",L(e.pinned?@"unpin":@"pin"),NSMakeRect(w-63,buttons,28,30));
-        NSButton *remove=button(self,@selector(remove:),@"xmark",L(@"delete"),NSMakeRect(w-33,buttons,28,30));
+        if(narrow){
+            sub.hidden=YES;
+            if(!stacked)mainPhoto.frame=NSMakeRect(4,9,24,MIN(24,h-32));
+            CGFloat start=stacked?4:30;
+            name.frame=NSMakeRect(start,9,w-start-(right==150?52:4),19);
+        }
+        NSButton *pin=button(self,@selector(pin:),e.pinned?@"star.fill":@"star",L(e.pinned?@"unpin":@"pin"),narrow?NSMakeRect(w-50,stacked?29:h-22,24,22):NSMakeRect(w-63,buttons,28,30));
+        NSButton *remove=button(self,@selector(remove:),@"xmark",L(@"delete"),narrow?NSMakeRect(w-26,stacked?29:h-22,24,22):NSMakeRect(w-33,buttons,28,30));
         pin.autoresizingMask=remove.autoresizingMask=NSViewMinXMargin;[cell addSubview:pin];[cell addSubview:remove];
     }
-    NSRect stickerFrame=header?NSMakeRect(w-75,h-22,24,22):NSMakeRect(w-92,buttons,28,30);
+    NSRect stickerFrame=header||narrow?NSMakeRect(w-74,!header&&stacked?29:h-22,24,22):NSMakeRect(w-92,buttons,28,30);
     NSButton *sticker=button(self,@selector(stickerFromRow:),@"pin",dual(@"置顶贴图",@"Pin as sticker"),stickerFrame);
     sticker.identifier=@"sticker";sticker.autoresizingMask=NSViewMinXMargin;
     [cell addSubview:sticker];
@@ -905,6 +1076,7 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
         NSTextField *number=label(@(i+1).stringValue,11,YES);
         number.identifier=@"pasteIndex";number.alignment=NSTextAlignmentCenter;
         number.frame=NSMakeRect(header?6:left-numberSpace,header?h-19:buttons+7,16,16);
+        if(narrow)number.frame=NSMakeRect(2,NSMinY(stickerFrame)+3,16,16);
         number.wantsLayer=YES;number.layer.cornerRadius=4;
         number.layer.backgroundColor=[NSColor.controlAccentColor colorWithAlphaComponent:.13].CGColor;
         number.textColor=NSColor.labelColor;
@@ -952,7 +1124,7 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
     [win orderOut:nil];
 }
 -(void)outsideMouseDown{
-    if(!win.visible || modal || failed || NSApp.modalWindow || win.attachedSheet || win.inLiveResize)return;
+    if(guide || !win.visible || modal || failed || NSApp.modalWindow || win.attachedSheet || win.inLiveResize)return;
     // Keep focus with the click target, even when it isn't the previous app.
     [self dismissPanel];
 }
@@ -998,7 +1170,7 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
 #include "Features.inc"
 -(void)controlTextDidChange:(NSNotification*)note{[self refresh];}
 -(void)toggle{
-    if(guide.window.visible){[NSApp activateIgnoringOtherApps:YES];[guide.window makeKeyAndOrderFront:nil];return;}
+    if(guide){[NSApp activateIgnoringOtherApps:YES];[guide.window makeKeyAndOrderFront:nil];return;}
     if(modal||failed)return;
     if(win.visible && win.keyWindow && NSApp.active && win.onActiveSpace){[self hide];return;}
     [self showPanel];
@@ -1015,6 +1187,7 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
     return menu;
 }
 -(void)statusClicked:(id)sender{
+    if(guide){[self showPanel];return;}
     NSEvent *event=NSApp.currentEvent;
     if(event.type==NSEventTypeRightMouseUp || (event.type==NSEventTypeLeftMouseUp && (event.modifierFlags&NSEventModifierFlagControl))){
         NSMenu *menu=[self statusContextMenu];
@@ -1024,7 +1197,25 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
     if(win.visible && win.onActiveSpace && !modal){[self dismissPanel];return;}
     dispatch_async(dispatch_get_main_queue(),^{[self showPanel];});
 }
-// Store the requested height in points. Zero follows the screen's usable height.
+-(void)layoutPanelControls{
+    CGFloat width=NSWidth(win.contentView.bounds);
+    historyTitle.hidden=width<300;
+    [historyTitle setFrameSize:NSMakeSize(MIN(146,width-16),22)];
+    CGFloat start=historyTitle.hidden?6:160;
+    search.frame=NSMakeRect(start,NSMinY(search.frame),width-start-(historyTitle.hidden?6:12),29);
+    BOOL compact=width<200;
+    batchButton.image=compact?icon(batchMode?@"checkmark":@"checklist"):nil;
+    batchButton.imagePosition=compact?NSImageOnly:NSNoImage;
+    batchButton.toolTip=batchButton.title;
+    CGFloat buttonWidth=compact?32:80;
+    batchButton.frame=NSMakeRect(width-buttonWidth-5,NSMinY(batchButton.frame),buttonWidth,25);
+    categoryButton.frame=NSMakeRect(sideInset,NSMinY(categoryButton.frame),width-buttonWidth-20,25);
+    footer.hidden=width<150;
+    footer.frame=NSMakeRect(46,6,MAX(0,width-92),21);
+}
+-(void)windowDidResize:(NSNotification*)note{
+    if(note.object==win && table)[self layoutPanelControls];
+}
 -(void)placePanelOn:(NSScreen *)screen height:(CGFloat)requested{
     if(!screen)return;
     NSRect area=screen.visibleFrame;
@@ -1037,6 +1228,7 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
     win.minSize=NSMakeSize(MIN(minPreviewWidth+2*sideInset,NSWidth(area)),minimum);
     [win setFrame:NSMakeRect(!testing && [prefs boolForKey:@"dockRight"]?NSMaxX(area)-width:NSMinX(area),NSMaxY(area)-h,width,h) display:YES];
     if(changed){
+        [self layoutPanelControls];
         [win.contentView layoutSubtreeIfNeeded];
         [table sizeLastColumnToFit];
         [table reloadData];
@@ -1056,11 +1248,12 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
     [self placePanelOn:screen height:height];
 }
 -(void)applicationDidChangeScreenParameters:(NSNotification *)note{
+    if(guide){[guide finish:nil];return;}
     if(win.visible && !testing)
         [self placePanelOn:win.screen ?: NSScreen.mainScreen height:[prefs doubleForKey:@"panelHeight"]];
 }
 -(void)showPanel{
-    if(guide.window.visible){[NSApp activateIgnoringOtherApps:YES];[guide.window makeKeyAndOrderFront:nil];return;}
+    if(guide){[NSApp activateIgnoringOtherApps:YES];[guide.window makeKeyAndOrderFront:nil];return;}
     if(modal||failed)return;
     if(settingsWindow.visible)[settingsWindow orderOut:nil];
     NSRunningApplication *front=NSWorkspace.sharedWorkspace.frontmostApplication;
@@ -1090,6 +1283,17 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
     if(hot)UnregisterEventHotKey(hot);
     hot=next;[prefs setInteger:i forKey:@"key"];return YES;
 }
+-(BOOL)bindStickerShortcut:(NSInteger)choice{
+    if(choice<0 || choice>=stickerChoices().count)return NO;
+    if(stickerHot && registeredStickerKey==choice)return YES;
+    EventHotKeyRef replacement=nullptr;
+    if(RegisterEventHotKey(stickerDigits[choice%9],stickerModifiers[choice/9],{'ClCv',4},
+                           GetApplicationEventTarget(),kEventHotKeyExclusive,&replacement)!=noErr)return NO;
+    if(stickerHot && UnregisterEventHotKey(stickerHot)!=noErr){
+        UnregisterEventHotKey(replacement);return NO;
+    }
+    stickerHot=replacement;registeredStickerKey=choice;return YES;
+}
 -(void)applyPreviewWidth:(int)width{
     previewWidth=width;
     [self placePanelOn:win.screen ?: NSScreen.mainScreen height:NSHeight(win.frame)];
@@ -1103,9 +1307,9 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
     int original=previewWidth;
     NSAlert *dialog=[NSAlert new];
     dialog.messageText=L(@"width");
-    dialog.informativeText=dual(@"拖动滑块预览，或输入 320–1200 pt。所有记录共用这个宽度，各自的高度保持不变。屏幕较窄时会自动适配。",@"Drag the slider or enter a width from 320 to 1200 pt.");
+    dialog.informativeText=dual(@"滑块范围为 100–500 pt，也可手动输入至 1200 pt。",@"Slide from 100 to 500 pt or type up to 1200 pt.");
     NSView *accessory=[[NSView alloc]initWithFrame:NSMakeRect(0,0,290,34)];
-    NSSlider *slider=[NSSlider sliderWithValue:original minValue:minPreviewWidth maxValue:maxPreviewWidth target:self action:@selector(widthSliderChanged:)];
+    NSSlider *slider=[NSSlider sliderWithValue:MIN(original,widthSliderMax) minValue:minPreviewWidth maxValue:widthSliderMax target:self action:@selector(widthSliderChanged:)];
     slider.frame=NSMakeRect(0,5,200,24);
     slider.continuous=YES;
     slider.accessibilityLabel=L(@"width");
@@ -1127,7 +1331,7 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
             [self applyPreviewWidth:original];break;
         }
         int width=result==NSAlertThirdButtonReturn?defaultPreviewWidth:checkedWidth(parseLimit(widthInput.stringValue));
-        if(!width){dialog.messageText=dual(@"请输入 320 到 1200 之间的整数",@"Enter a whole number from 320 to 1200.");continue;}
+        if(!width){dialog.messageText=dual(@"请输入 100 到 1200 之间的整数",@"Enter a whole number from 100 to 1200.");continue;}
         [self applyPreviewWidth:width];
         if(width==defaultPreviewWidth)[prefs removeObjectForKey:@"previewWidth"];
         else [prefs setInteger:width forKey:@"previewWidth"];
@@ -1135,7 +1339,7 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
     }
     widthInput=nil;
 }
--(void)editLimit{
+-(void)editLimitWithPreset:(int)preset{
     NSAlert *dialog=[NSAlert new];
     dialog.messageText=L(@"limit");
     dialog.informativeText=dual(@"请输入 1 到 10000 之间的整数，默认 100 条。置顶记录占用名额，超过上限时只删除最旧的未置顶记录。",@"Enter 1 to 10000. The default is 100. Pinned entries count toward the total. The oldest unpinned items are removed first.");
@@ -1149,10 +1353,11 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
     dialog.window.initialFirstResponder=input;
     while(true){
         [input selectText:nil];
-        if([dialog runModal]!=NSAlertFirstButtonReturn)return;
-        int n=parseLimit(input.stringValue);
+        if(!preset && [dialog runModal]!=NSAlertFirstButtonReturn)return;
+        int n=preset ?: parseLimit(input.stringValue);
+        preset=0;
         if(!n){dialog.messageText=dual(@"请输入 1 到 10000 之间的整数",@"Enter a whole number from 1 to 10000.");continue;}
-        if(n==savedLimit())return;
+        if(n==savedLimit() && ![prefs boolForKey:@"historyLimitDisabled"])return;
         try{
             auto all=history->entries();
             int pinned=0;
@@ -1175,6 +1380,7 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
             Query(store->db,"COMMIT").step();
             [self pruneImageCache];
             [prefs setInteger:n forKey:@"historyLimit"];
+            [prefs removeObjectForKey:@"historyLimitDisabled"];
             [thumbs removeAllObjects];[styledClips removeAllObjects];[renderer purge];
         }catch(...){sqlite3_exec(store->db,"ROLLBACK",nullptr,nullptr,nullptr);[self fail];}
         return;
@@ -1246,24 +1452,147 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
     if(SMAppService.mainAppService.status!=SMAppServiceStatusEnabled)[self showPanel];
     [self initialPermissions];
 }
+-(void)showGuideCards{
+    guideCards=@[@"text",@"rich",@"link",@"picture",@"files",@"markdown",@"code",@"math"];
+    NSURL *root=NSBundle.mainBundle.resourceURL;
+    NSArray *paths=@[[root URLByAppendingPathComponent:@"LICENSE"].path,[root URLByAppendingPathComponent:@"Languages.tsv"].path];
+    NSArray *samples=@[dual(@"周五下午三点，图书馆见。",@"Meet at the library on Friday at 3."),
+        dual(@"本周重点  整理会议笔记",@"Plan  Organize meeting notes"),
+        @"https://github.com/syq0228/ClipCove",@"",@"",
+        dual(@"## 读书笔记\n- **重点** 与问题",@"## Reading notes\n- **Ideas** and questions"),
+        @"def add(x, y):\n    return x + y",@"$$\\frac{a}{b}+\\sqrt{x}$$"];
+    rows.clear();
+    for(NSUInteger position=0;position<guideCards.count;position++){
+        NSString *kind=guideCards[position];
+        ClipboardEntry entry;
+        entry.created_at=std::chrono::system_clock::now()-std::chrono::minutes(position);
+        entry.content=[samples[position] UTF8String];
+        entry.previewHeight=60;
+        if([kind isEqual:@"rich"])entry.kind=ClipKind::RichText;
+        if([kind isEqual:@"picture"]){
+            entry.kind=ClipKind::Image;entry.image_width=entry.image_height=1024;
+            entry.previewHeight=144;entry.content=imageKey("guide");
+        }else if([kind isEqual:@"files"]){
+            entry.kind=ClipKind::Files;entry.previewHeight=154;
+            entry.content=filePrefix+bytes([NSJSONSerialization dataWithJSONObject:paths options:0 error:nil]);
+        }else if([kind isEqual:@"markdown"] || [kind isEqual:@"code"])entry.previewHeight=90;
+        else if([kind isEqual:@"math"])entry.previewHeight=108;
+        rows.push_back(std::move(entry));
+    }
+    empty.hidden=YES;
+    footer.stringValue=dual(@"8 条导览示例",@"8 tour examples");
+    [table reloadData];[table deselectAll:nil];[table scrollRowToVisible:0];
+}
+-(NSRect)guideTarget:(NSString*)key screen:(NSScreen*)screen{
+    NSView *target=nil;
+    if([@[@"limit",@"permissions",@"quickPin",@"sizes",@"replay"] containsObject:key]){
+        settingsPage=[key isEqual:@"limit"]?0:([key isEqual:@"permissions"]||[key isEqual:@"quickPin"])?1:[key isEqual:@"sizes"]?2:5;
+        [self preparePreferences];
+        NSRect area=screen.visibleFrame;
+        [settingsWindow setFrameOrigin:NSMakePoint(round(NSMidX(area)-NSWidth(settingsWindow.frame)/2),
+                                                  round(NSMidY(area)-NSHeight(settingsWindow.frame)/2))];
+        [settingsWindow orderFront:nil];
+        NSView *root=settingsWindow.contentView;
+        NSRect group;
+        if(settingsPage==2){
+            group=NSUnionRect([root viewWithTag:71].frame,[root viewWithTag:173].frame);
+        }else if(settingsPage==0){
+            group=NSUnionRect([root viewWithTag:69].frame,[root viewWithTag:70].frame);
+        }else if([key isEqual:@"quickPin"]){
+            group=NSUnionRect([root viewWithTag:74].frame,[root viewWithTag:75].frame);
+        }else group=[root viewWithTag:settingsPage==1?7:68].frame;
+        return [settingsWindow convertRectToScreen:[root convertRect:group toView:nil]];
+    }
+    [settingsWindow orderOut:nil];
+    [win orderFront:nil];
+    if([key isEqual:@"top"] || [key isEqual:@"bottom"]){
+        NSRect region=[key isEqual:@"top"]?NSUnionRect(search.frame,NSUnionRect(categoryButton.frame,batchButton.frame)):
+            NSUnionRect(pauseButton.frame,gearButton.frame);
+        return [win convertRectToScreen:[win.contentView convertRect:region toView:nil]];
+    }
+    if([key isEqual:@"list"])target=table.enclosingScrollView;
+    else if([key isEqual:@"search"])target=search;
+    else if([key isEqual:@"filter"])target=categoryButton;
+    else if([key isEqual:@"batch"])target=batchButton;
+    else if([key isEqual:@"pause"])target=pauseButton;
+    else if([key isEqual:@"gear"])target=gearButton;
+    else if(!rows.empty()){
+        NSUInteger row=[guideCards indexOfObject:key];
+        if(row==NSNotFound)row=0;
+        [table scrollRowToVisible:row];
+        [win.contentView layoutSubtreeIfNeeded];
+        NSView *cell=[table viewAtColumn:0 row:row makeIfNecessary:YES];
+        if([key isEqual:@"text"]){
+            NSView *second=[table viewAtColumn:0 row:1 makeIfNecessary:YES];
+            return [win convertRectToScreen:NSUnionRect([cell convertRect:cell.bounds toView:nil],[second convertRect:second.bounds toView:nil])];
+        }
+        target=cell;
+        for(NSView *child in cell.subviews)if([child.identifier isEqual:key])target=child;
+    }
+    if(!target){
+        NSView *list=table.enclosingScrollView;
+        NSRect box=[list convertRect:list.bounds toView:nil];
+        CGFloat height=MIN(88,NSHeight(box));
+        if(!empty.hidden)box=[empty convertRect:empty.bounds toView:nil];
+        else box=NSMakeRect(NSMinX(box),NSMaxY(box)-height,NSWidth(box),height);
+        return [win convertRectToScreen:box];
+    }
+    return [win convertRectToScreen:[target convertRect:target.bounds toView:nil]];
+}
 -(void)presentGuide:(GuideMode)mode automatic:(BOOL)automatic{
-    if(guide.window.visible){[NSApp activateIgnoringOtherApps:YES];[guide.window makeKeyAndOrderFront:nil];return;}
+    if(guide){[self showPanel];return;}
     NSArray *keys=@[@"⌥ V",@"⇧ ⌘ V",@"⌃ ⌥ V",@"⌥ ⌘ V"];
     NSUInteger choice=[prefs integerForKey:@"key"];
-    guide=[[GuideController alloc] initForMode:mode shortcut:keys[choice<keys.count?choice:0]];
+    BOOL wasSettings=settingsWindow.visible,wasHistory=win.visible;
+    NSInteger savedPage=settingsPage;
+    NSRect savedSettings=settingsWindow.frame,savedPanel=win.frame;
+    NSPoint savedScroll=table.visibleRect.origin;
+    NSScreen *screen=wasSettings?settingsWindow.screen:win.screen;
+    if(!screen)screen=NSScreen.mainScreen ?: NSScreen.screens.firstObject;
+    if(!screen){if(automatic)[self finishLaunch];return;}
+    [settingsWindow orderOut:nil];
+    int savedWidth=previewWidth;
+    previewWidth=MIN(MAX(320,savedWidth),MAX(320,(int)NSWidth(screen.visibleFrame)-440));
+    [self placePanelOn:screen height:0];
+    previewWidth=savedWidth;
+    NSString *savedSearch=search.stringValue;
+    NSIndexSet *selection=table.selectedRowIndexes.copy;
+    NSInteger savedCategory=category;
+    BOOL wasBatch=batchMode;
+    search.stringValue=@"";category=0;batchMode=NO;
+    [self localizePanel];[self layoutPanelControls];
+    [self showGuideCards];
+    [win.contentView layoutSubtreeIfNeeded];[win orderFront:nil];
+    guide=[[GuideController alloc] initForMode:mode shortcut:keys[choice<keys.count?choice:0] pinKey:stickerHot?stickerChoices()[registeredStickerKey]:nil screen:screen];
     guide.window.appearance=win.appearance;
     __weak App *owner=self;
+    guide.target=^NSRect(NSString *key){return [owner guideTarget:key screen:screen];};
     guide.onDismiss=^{
         App *app=owner;if(!app)return;
         if(automatic)[prefs setObject:localVersion() forKey:guideVersionKey];
+        [app->settingsWindow orderOut:nil];
+        app->settingsPage=savedPage;
+        app->guideCards=nil;
+        app->search.stringValue=savedSearch;app->category=savedCategory;app->batchMode=wasBatch;
+        [app localizePanel];[app refresh];
+        [app layoutPanelControls];
+        if(wasHistory){
+            if(selection.lastIndex<app->rows.size())[app->table selectRowIndexes:selection byExtendingSelection:NO];
+            [app->win setFrame:savedPanel display:YES];
+            [app->table sizeLastColumnToFit];
+            [app->table scrollPoint:savedScroll];
+        }else [app dismissPanel];
+        if(wasSettings){
+            [app drawPreferences];[app->settingsWindow setFrame:savedSettings display:YES];
+            [app->settingsWindow makeKeyAndOrderFront:nil];
+        }else if(wasHistory)[app->win makeKeyAndOrderFront:nil];
         dispatch_async(dispatch_get_main_queue(),^{
             app->guide=nil;
             if(automatic)[app finishLaunch];
-            else if(app->settingsWindow.visible)[app->settingsWindow makeKeyAndOrderFront:nil];
         });
     };
     [NSApp activateIgnoringOtherApps:YES];
-    [guide.window makeKeyAndOrderFront:nil];
+    [guide refreshPage];[guide.window makeKeyAndOrderFront:nil];
 }
 #include "Settings.inc"
 -(void)setting:(NSMenuItem*)it{
@@ -1277,7 +1606,6 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
     }
     if(tag==7){[self permissionSettings];return;}
     if(tag==6){[self editPreviewWidth];return;}
-    if(tag==4){[self editLimit];}
     if(tag==2){
         BOOL on=![prefs boolForKey:@"paste"];[prefs setBool:on forKey:@"paste"];
         if(on&&!AXIsProcessTrusted())[self permissionSettings];
@@ -1315,7 +1643,7 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
     previewWidth=testing ? defaultPreviewWidth : checkedWidth([prefs integerForKey:@"previewWidth"]);
     if(!previewWidth)previewWidth=defaultPreviewWidth;
     win=[[NSWindow alloc]initWithContentRect:NSMakeRect(0,0,354,504) styleMask:NSWindowStyleMaskTitled|NSWindowStyleMaskFullSizeContentView|NSWindowStyleMaskResizable backing:NSBackingStoreBuffered defer:NO];
-    win.minSize=NSMakeSize(332,280);win.maxSize=NSMakeSize(1212,CGFLOAT_MAX);
+    win.minSize=NSMakeSize(minPreviewWidth+2*sideInset,280);win.maxSize=NSMakeSize(maxPreviewWidth+2*sideInset,CGFLOAT_MAX);
     for(NSWindowButton control:{NSWindowZoomButton,NSWindowCloseButton,NSWindowMiniaturizeButton})
         [win standardWindowButton:control].hidden=YES;
     win.titleVisibility=NSWindowTitleHidden;win.titlebarAppearsTransparent=YES;
@@ -1354,7 +1682,7 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
     table=list;table.headerView=nil;
     table.style=NSTableViewStylePlain;table.backgroundColor=NSColor.clearColor;
     table.rowHeight=64;table.intercellSpacing=NSMakeSize(0,3);
-    NSTableColumn *col=[[NSTableColumn alloc]initWithIdentifier:@"clip"];col.width=listWidth;
+    NSTableColumn *col=[[NSTableColumn alloc]initWithIdentifier:@"clip"];col.minWidth=80;col.width=listWidth;
     [table addTableColumn:col];table.columnAutoresizingStyle=NSTableViewUniformColumnAutoresizingStyle;
     table.dataSource=self;table.delegate=self;table.target=self;table.action=@selector(click:);
     sc.documentView=table;[v addSubview:sc];[table sizeLastColumnToFit];
@@ -1371,7 +1699,7 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
             if(e.window==self->win)self->explicitSearch=NSPointInRect([self->search convertPoint:e.locationInWindow fromView:nil],self->search.bounds);
             return e;
         }
-        if(self->modal)return e;
+        if(self->guide || self->modal)return e;
         if((e.modifierFlags & NSEventModifierFlagCommand) && e.keyCode==43){[self options:nil];return nil;}
         if(self->settingsWindow.keyWindow){
             if(e.keyCode==53 || ((e.modifierFlags&NSEventModifierFlagCommand)&&e.keyCode==13)){[self->settingsWindow close];return nil;}
@@ -1436,7 +1764,7 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
     if(![NSFileManager.defaultManager createDirectoryAtPath:folder withIntermediateDirectories:YES attributes:@{NSFilePosixPermissions:@0700} error:nil]){[self fail];return;}
     try{
         store=std::make_unique<Store>([folder stringByAppendingPathComponent:@"history.db"].fileSystemRepresentation);
-        history=std::make_unique<HistoryService>(*store,clock_,savedLimit());
+        history=std::make_unique<HistoryService>(*store,clock_,[prefs boolForKey:@"historyLimitDisabled"]?INT_MAX:savedLimit());
     }catch(...){[self fail];return;}
     [self pruneImageCache];
     paused=[prefs boolForKey:@"paused"];
@@ -1462,8 +1790,8 @@ static OSStatus shortcut(EventHandlerCallRef,EventRef event,void *ctx){
         NSAlert *a=[NSAlert new];a.messageText=dual(@"快捷键不可用，请点面板齿轮更换快捷键。",@"Shortcut unavailable. Choose another in Preferences.");[a runModal];
     }
     RegisterEventHotKey(kVK_ANSI_V,controlKey|shiftKey,{'ClCv',2},GetApplicationEventTarget(),kEventHotKeyExclusive,&sequenceHot);
-    RegisterEventHotKey(kVK_ANSI_1,optionKey,{'ClCv',3},GetApplicationEventTarget(),kEventHotKeyExclusive,&screenshotHot);
-    RegisterEventHotKey(kVK_ANSI_2,optionKey,{'ClCv',4},GetApplicationEventTarget(),kEventHotKeyExclusive,&stickerHot);
+    if(handler==noErr && ![prefs boolForKey:@"stickerShortcutOff"])
+        [self bindStickerShortcut:stickerChoice()];
     [NSTimer scheduledTimerWithTimeInterval:0.45 repeats:YES block:^(NSTimer*){[self capture];}];
     dispatch_async(dispatch_get_main_queue(),^{
         GuideMode mode=launchGuide(prefs,localVersion(),returning);
@@ -1566,18 +1894,10 @@ print(1)
     assert(launchGuide(reopened,@"1.3.0",YES)==GuideMode::none);
     assert(launchGuide(reopened,@"1.2.2",YES)==GuideMode::none);
     assert(launchGuide(reopened,@"1.10.0",YES)==GuideMode::update);
-    for(GuideMode mode:{GuideMode::welcome,GuideMode::update}){
-        GuideController *tour=[[GuideController alloc] initForMode:mode shortcut:@"⌥ V"];
-        __block int dismissals=0;
-        tour.onDismiss=^{dismissals++;};
-        [tour showWindow:nil];[tour advance:nil];[tour previous:nil];
-        for(int step=0;step<(mode==GuideMode::welcome?6:4);step++){
-            assert(tour.window.visible && !dismissals);[tour advance:nil];
-        }
-        assert(!tour.window.visible && dismissals==1);
-    }
-    puts("PASS: welcome, upgrade, return, rollback, back and completion");
     [permissions removePersistentDomainForName:suiteName];
+    assert([stickerChoices().firstObject isEqual:@"⌥ 1"]);
+    assert([NSSet setWithArray:stickerChoices()].count==36);
+    assert(![self bindStickerShortcut:-1] && ![self bindStickerShortcut:36]);
     NSMenu *statusMenu=[self statusContextMenu];
     assert(statusMenu.numberOfItems==5 && [statusMenu.itemArray[0] action]==@selector(showPanel));
     assert([statusMenu.itemArray[1] action]==@selector(toggleRecording:) && [statusMenu.itemArray[2] action]==@selector(options:));
@@ -1654,13 +1974,57 @@ print(1)
     assert(history->entries().size()==3&&history->entries()[0].pinned&&history->entries()[2].content=="test118");
     history->set_limit(150);
     copy(@"expanded");assert(history->entries().size()==4);
+    history->set_limit(INT_MAX);
+    for(int index=0;index<155;index++)copy([NSString stringWithFormat:@"without limit %d",index]);
+    assert(history->entries().size()==159);
     history->set_limit(defaultLimit);
+    assert(history->entries().size()==100 && history->entries().front().pinned);
     history->clear_unpinned();assert(history->entries().size()==1);
     // New features use an isolated pasteboard and database.
     auto baseHistory=std::move(history);auto baseStore=std::move(store);
     NSString *featureDB=[testDB stringByAppendingString:@".features"];
     store=std::make_unique<Store>(featureDB.fileSystemRepresentation);history=std::make_unique<HistoryService>(*store,clock_,100);
     [self buildWindow];
+    for(GuideMode mode:{GuideMode::welcome,GuideMode::update}){
+        if(mode==GuideMode::update){copy(@"Guide example");[self refresh];}
+        [self presentGuide:mode automatic:NO];
+        GuideController *tour=guide;
+        assert(tour && tour.window.visible && NSEqualRects(tour.window.frame,tour.window.screen.frame));
+        [self refreshKeepingSelection:YES];
+        assert(rows.size()==8 && rows[1].kind==ClipKind::RichText && rows[3].kind==ClipKind::Image && rows[4].kind==ClipKind::Files);
+        assert(history->entries().size()==(mode==GuideMode::welcome?0:1));
+        [tour advance:nil];[tour previous:nil];
+        for(NSUInteger step=0;step<tour.stepCount;step++){
+            assert(tour.window.visible && !NSIsEmptyRect(tour.overlay.focusRect));
+            assert(NSContainsRect(tour.overlay.bounds,tour.overlay.bubbleRect));
+            assert(!NSIntersectsRect(tour.overlay.focusRect,tour.overlay.bubbleRect));
+            [tour advance:nil];
+        }
+        NSDate *guideDeadline=[NSDate dateWithTimeIntervalSinceNow:3];
+        while(guide && guideDeadline.timeIntervalSinceNow>0)
+            [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.05]];
+        assert(!guide && !win.visible && !settingsWindow.visible);
+        if(mode==GuideMode::welcome)assert(rows.empty() && history->entries().empty());
+        if(mode==GuideMode::update)history->remove("Guide example");
+    }
+    settingsPage=5;[self options:nil];
+    NSRect initialSettings=settingsWindow.frame;
+    [self presentGuide:GuideMode::welcome automatic:NO];
+    NSSegmentedControl *navigation=nil;
+    for(NSView *control in guide.overlay.subviews.firstObject.subviews)
+        if([control isKindOfClass:NSSegmentedControl.class])navigation=(NSSegmentedControl*)control;
+    assert(navigation.segmentCount==4 && rows.size()==8);
+    navigation.selectedSegment=2;
+    [navigation sendAction:navigation.action to:navigation.target];
+    assert(navigation.selectedSegment==2 && !settingsWindow.visible);
+    [guide advance:nil];[guide advance:nil];[guide advance:nil];
+    assert(settingsWindow.visible && settingsPage==2);
+    [guide previous:nil];assert(settingsPage==1);
+    guide.overlay.navigate(0);
+    [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.05]];
+    assert(!guide && settingsWindow.visible && settingsPage==5 && NSEqualRects(initialSettings,settingsWindow.frame));
+    [settingsWindow orderOut:nil];
+    puts("PASS: full-screen guide, empty and populated history, real anchors and restoration");
     copy(@"first sample");copy(@"second sample");
     assert(history->toggle_pin("first sample"));
     category=6;[self refresh];assert(rows.size()==1 && rows[0].pinned);
@@ -1725,17 +2089,6 @@ print(1)
     assert(previewPin);[self stickerFromPreview:previewPin];
     assert(pinWindow.visible && pinWindow.level==NSFloatingWindowLevel && [pinWindow.windowController isKindOfClass:StickerController.class]);
     assert(![pinWindow.contentView.subviews containsObject:previewPin]);[pinWindow close];
-    // Verify crop, selection repositioning and screenshot-to-screen coordinate mapping with synthetic pixels.
-    NSBitmapImageRep *synthetic=[[NSBitmapImageRep alloc]initWithBitmapDataPlanes:nil pixelsWide:400 pixelsHigh:300 bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO colorSpaceName:NSDeviceRGBColorSpace bytesPerRow:0 bitsPerPixel:0];
-    NSImage *syntheticImage=[[NSImage alloc]initWithSize:NSMakeSize(200,150)];[syntheticImage addRepresentation:synthetic];
-    CaptureSelectionView *cropView=[[CaptureSelectionView alloc]initWithFrame:NSMakeRect(0,0,200,150)];cropView.screenImage=syntheticImage;cropView.selection=NSMakeRect(20,30,80,50);
-    NSImage *cropped=[cropView selectedImage];assert(cropped && cropped.size.width==80 && cropped.size.height==50);
-    CGImageRef cropPixels=[cropped CGImageForProposedRect:NULL context:nil hints:nil];assert(CGImageGetWidth(cropPixels)==160 && CGImageGetHeight(cropPixels)==100);
-    CaptureOverlayController *captureOverlay=[[CaptureOverlayController alloc]initWithScreen:NSScreen.mainScreen image:syntheticImage];
-    CaptureSelectionView *overlayView=(CaptureSelectionView*)captureOverlay.window.contentView.subviews.firstObject;overlayView.selection=NSMakeRect(20,30,80,50);
-    __block NSRect capturedFrame=NSZeroRect;captureOverlay.completion=^(NSImage *image,NSRect frame,NSInteger action){assert(image && action==1);capturedFrame=frame;};
-    NSButton *pinCapture=[NSButton new];pinCapture.tag=1;[captureOverlay performAction:pinCapture];
-    assert(fabs(capturedFrame.origin.x-(NSMinX(NSScreen.mainScreen.frame)+20))<.1 && fabs(capturedFrame.origin.y-(NSMinY(NSScreen.mainScreen.frame)+30))<.1 && capturedFrame.size.width==80);
     // Clipboard-to-sticker conversion uses the isolated test pasteboard.
     auto verifySticker=[&](){
         NSDate *until=[NSDate dateWithTimeIntervalSinceNow:5];
@@ -1743,7 +2096,10 @@ print(1)
             [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.03]];
         NSWindow *floating=[auxiliaryWindows.lastObject window];
         assert(floating.visible && [floating.windowController isKindOfClass:StickerController.class]);
-        StickerCanvas *surface=(StickerCanvas*)floating.contentView.subviews.firstObject;
+        NSRect available=floating.screen.visibleFrame;
+        assert(fabs(NSMidX(floating.frame)-NSMidX(available))<=1);
+        assert(fabs(NSMidY(floating.frame)-NSMidY(available))<=1);
+        StickerCanvas *surface=(StickerCanvas*)floating.contentView.subviews.lastObject;
         assert(surface.image.isValid && surface.image.size.width>0);
         [floating close];
     };
@@ -1756,8 +2112,87 @@ print(1)
         NSInteger before=pb.changeCount;
         [pin performClick:nil];verifySticker();assert(pb.changeCount==before);
     };
+    NSAppearance *matrixAppearance=win.appearance;
+    win.appearance=[NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+    for(NSArray *sample in @[
+        @[@"普通黑色文字",NSColor.blackColor,@NO],
+        @[@"红色文字",NSColor.redColor,@YES],
+        @[@"蓝色文字",NSColor.blueColor,@YES],
+        @[@"灰色文字",NSColor.grayColor,@NO],
+        @[@"黑色和红色混合",NSColor.redColor,@YES,@YES],
+        @[@"$$x^2+1$$",NSColor.blueColor,@YES],
+        @[@"def example(): return 1",NSColor.redColor,@YES],
+        @[@"https://example.org/test",NSColor.blackColor,@NO]
+    ]){
+        NSString *value=sample[0];
+        NSMutableAttributedString *original=[[NSMutableAttributedString alloc]initWithString:value attributes:@{
+            NSFontAttributeName:[NSFont boldSystemFontOfSize:16],NSForegroundColorAttributeName:sample[1]}];
+        if(sample.count>3)[original addAttribute:NSForegroundColorAttributeName value:NSColor.blackColor range:NSMakeRange(0,2)];
+        NSData *rtf=[original RTFFromRange:NSMakeRange(0,original.length) documentAttributes:@{}];
+        [pb clearContents];[pb setString:value forType:NSPasteboardTypeString];[pb setData:rtf forType:NSPasteboardTypeRTF];[self capture];[self refresh];
+        NSInteger row=-1;
+        for(NSInteger index=0;index<rows.size();index++)if(rows[index].content==bytes([value dataUsingEncoding:NSUTF8StringEncoding]))row=index;
+        assert(row>=0);
+        [win orderFrontRegardless];[table scrollRowToVisible:row];[win.contentView layoutSubtreeIfNeeded];
+        NSView *card=[table viewAtColumn:0 row:row makeIfNecessary:YES];
+        BOOL expected=[sample[2] boolValue];
+        assert([card.subviews.firstObject isKindOfClass:PreviewBackdrop.class]==expected);
+        [self showLargePreview:row];
+        NSWindow *preview=[auxiliaryWindows.lastObject window];
+        assert([preview.contentView.subviews.firstObject isKindOfClass:PreviewBackdrop.class]==expected);
+        StickerPinButton *previewPin=nil;
+        for(NSView *view in preview.contentView.subviews)if([view isKindOfClass:StickerPinButton.class])previewPin=(StickerPinButton*)view;
+        assert(previewPin);[self stickerFromPreview:previewPin];
+        assert([preview.windowController isKindOfClass:StickerController.class]);
+        assert([preview.contentView.subviews.firstObject isKindOfClass:PreviewBackdrop.class]==expected);
+        [preview close];
+        [self pinText:value rich:original kind:detectText(value,YES)];
+        NSWindow *sticker=[auxiliaryWindows.lastObject window];
+        assert([sticker.contentView.subviews.firstObject isKindOfClass:PreviewBackdrop.class]==expected);
+        [sticker close];
+        history->remove(bytes([value dataUsingEncoding:NSUTF8StringEncoding]));
+    }
+    win.appearance=matrixAppearance;[self refresh];
+    puts("PASS: real dark cards, previews, pinned previews and clipboard stickers for monochrome, colored text, code and links");
     [pb clearContents];[pb setString:@"ClipCove sticker sample" forType:NSPasteboardTypeString];
     [self pinClipboard];verifySticker();
+    NSAppearance *savedAppearance=win.appearance;
+    win.appearance=[NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+    NSImage *darkText=[self textSticker:@"Dark text" rich:nil];
+    NSBitmapImageRep *background=[NSBitmapImageRep imageRepWithData:darkText.TIFFRepresentation];
+    assert([[background colorAtX:2 y:2] colorUsingColorSpace:NSColorSpace.sRGBColorSpace].redComponent<.1);
+    NSAttributedString *whiteText=[[NSAttributedString alloc]initWithString:@"Rich" attributes:@{NSForegroundColorAttributeName:NSColor.blackColor}];
+    NSAttributedString *coloredText=[[NSAttributedString alloc]initWithString:@"Rich" attributes:@{NSForegroundColorAttributeName:NSColor.redColor}];
+    assert(!hasChromaticText(whiteText) && hasChromaticText(coloredText));
+    assert(![[self textSticker:nil rich:whiteText] isKindOfClass:PaperStickerImage.class]);
+    assert([[self textSticker:nil rich:coloredText] isKindOfClass:PaperStickerImage.class]);
+    assert([[readableRichText(coloredText) attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:nil] redComponent]>.9);
+    [self pinText:@"def test(): return 1" rich:nil kind:@"Python"];verifySticker();
+    [self pinText:@"$$x^2$$" rich:nil kind:@"LaTeX"];verifySticker();
+    for(NSString *theme in @[NSAppearanceNameAqua,NSAppearanceNameDarkAqua]){
+        win.appearance=[NSAppearance appearanceNamed:theme];
+        NSImage *paper=[self textSticker:@"Rich" rich:coloredText];
+        NSBitmapImageRep *pixels=[NSBitmapImageRep imageRepWithData:paper.TIFFRepresentation];
+        assert([pixels colorAtX:2 y:2].alphaComponent<.01);
+        [self openStickerImage:paper];
+        NSWindow *panel=[auxiliaryWindows.lastObject window];
+        PreviewBackdrop *backdrop=(PreviewBackdrop*)panel.contentView.subviews.firstObject;
+        assert([backdrop isKindOfClass:PreviewBackdrop.class]);
+        [backdrop applyGlass:NO];
+        assert(backdrop.subviews.count==1 && CGColorGetAlpha(backdrop.subviews.lastObject.layer.backgroundColor)==1);
+        [backdrop applyGlass:YES];
+        NSVisualEffectView *effect=(NSVisualEffectView*)backdrop.subviews.firstObject;
+        assert([effect isKindOfClass:NSVisualEffectView.class] && effect.blendingMode==NSVisualEffectBlendingModeBehindWindow);
+        [panel setFrameOrigin:NSMakePoint(160,160)];
+        StickerCanvas *canvas=(StickerCanvas*)panel.contentView.subviews.lastObject;
+        NSBitmapImageRep *output=[NSBitmapImageRep imageRepWithData:canvas.renderedImage.TIFFRepresentation];
+        NSColor *corner=[[output colorAtX:2 y:2] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+        assert(corner.alphaComponent>.99 && corner.redComponent>.99);
+        [panel close];
+    }
+    puts("PASS: live backdrop, solid toggle, transparent sticker ink and white export");
+    win.appearance=savedAppearance;
+    puts("PASS: dark text, rich contrast, code and formula stickers, shortcut choices");
     [win orderFrontRegardless];pinCard(0);
     for(int j=0;j<10;j++)copy([NSString stringWithFormat:@"Number %d",j]);
     [self refresh];pinCard(1);
@@ -1787,6 +2222,16 @@ print(1)
     assert(sticker.window.styleMask==NSWindowStyleMaskBorderless && sticker.window.hasShadow && !canvas.editing);
     NSEvent *stickerSpace=[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:sticker.window.windowNumber context:nil characters:@" " charactersIgnoringModifiers:@" " isARepeat:NO keyCode:49];
     [sticker.window sendEvent:stickerSpace];assert(canvas.editing && sticker.window.childWindows.count==1);
+    [sticker beginEditing:nil];assert(canvas.editing && sticker.window.childWindows.count==1);
+    NSMenuItem *editEntry=[canvas.menu itemWithTitle:@"编辑 / Edit"];
+    assert(editEntry.action==@selector(beginEditing:) && editEntry.target==sticker);
+    NSMenuItem *opacityEntry=[canvas.menu itemWithTitle:@"透明度 / Opacity"];
+    assert(opacityEntry.action==@selector(showOpacity:) && opacityEntry.target==sticker);
+    [NSApp sendAction:opacityEntry.action to:opacityEntry.target from:opacityEntry];
+    assert(canvas.editing && sticker.window.childWindows.count==1 && !canvas.toolSelected);
+    [sticker setOpacityValue:.42];assert(fabs(sticker.window.alphaValue-.42)<.001);
+    [sticker changeOpacity:1];assert(fabs(sticker.window.alphaValue-.47)<.001);
+    [sticker setOpacityValue:1];assert(sticker.window.alphaValue==1);
     [sticker.window sendEvent:stickerSpace];assert(!canvas.editing && sticker.window.childWindows.count==0);
     [sticker.window sendEvent:stickerSpace];assert(canvas.editing && !canvas.toolSelected);
     NSButton *drawTool=[NSButton new];drawTool.tag=4;[sticker selectTool:drawTool];assert(canvas.toolSelected);
@@ -1926,6 +2371,34 @@ print(1)
         for(settingsPage=0;settingsPage<6;settingsPage++){
             @autoreleasepool{
                 [self drawPreferences];
+                NSView *settingsBody=settingsWindow.contentView;
+                if(settingsPage==0 || settingsPage==2){
+                    NSView *upper=nil;
+                    for(NSView *control in settingsBody.subviews)
+                        if(control.tag==(settingsPage==0?64:5) && NSMinY(control.frame)<262)upper=control;
+                    NSView *lower=[settingsBody viewWithTag:settingsPage==0?30:66];
+                    assert(fabs(NSMidX(upper.frame)-NSMidX(settingsBody.bounds))<=.5);
+                    assert(NSMinY(upper.frame)-NSMaxY(lower.frame)==8);
+                    assert(NSMinX(upper.frame)==NSMinX(lower.frame));
+                }
+                if(settingsPage==0){
+                    NSPopUpButton *limit=(NSPopUpButton*)[settingsBody viewWithTag:69];
+                    assert(limit.titleOfSelectedItem.intValue==savedLimit());
+                    assert(NSMaxX([settingsBody viewWithTag:70].frame)<=NSMinX(limit.frame));
+                }
+                if(settingsPage==4){
+                    for(int tag:{80,81,82})assert(NSMaxX([settingsBody viewWithTag:tag].frame)==NSWidth(settingsBody.bounds)-20);
+                }
+                if(settingsPage==2){
+                    for(NSInteger tag:{71,72,73}){
+                        NSSlider *slider=(NSSlider*)[settingsWindow.contentView viewWithTag:tag];
+                        NSTextField *field=(NSTextField*)[settingsWindow.contentView viewWithTag:tag+100];
+                        assert(slider.minValue==(tag==71?100:10) && slider.maxValue==(tag==71?500:300));
+                        assert(NSWidth(field.frame)>=90 && NSMinX(field.frame)>NSMaxX(slider.frame));
+                        NSRect textRect=[field.cell drawingRectForBounds:field.bounds];
+                        assert(fabs(NSMidY(textRect)-NSMidY(field.bounds))<=1 && field.alignment==NSTextAlignmentCenter);
+                    }
+                }
                 for(NSView *item in settingsWindow.contentView.subviews){
                     assert(NSMinX(item.frame)>=0 && NSMaxX(item.frame)<=NSWidth(settingsWindow.contentView.bounds) && NSMinY(item.frame)>=0 && NSMaxY(item.frame)<=320);
                     if([item isKindOfClass:NSButton.class] && NSMinY(item.frame)>265){
@@ -2109,6 +2582,34 @@ print(1)
         [win.contentView layoutSubtreeIfNeeded];
     };
     NSInteger beforeDrag=pb.changeCount;
+    NSAppearance *originalAppearance=win.appearance;
+    for(NSString *themeName in @[NSAppearanceNameDarkAqua,NSAppearanceNameAqua]){
+        BOOL darkTheme=[themeName isEqual:NSAppearanceNameDarkAqua];
+        win.appearance=[NSAppearance appearanceNamed:themeName];
+        NSAppearance *opposite=[NSAppearance appearanceNamed:darkTheme?NSAppearanceNameAqua:NSAppearanceNameDarkAqua];
+        [opposite performAsCurrentDrawingAppearance:^{
+            dragPreview(1,22,1);
+        }];
+        [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.08]];
+        [win displayIfNeeded];
+        NSView *resized=[table viewAtColumn:0 row:1 makeIfNecessary:YES];
+        NSView *surface=resized.subviews.firstObject;
+        assert([surface isKindOfClass:PreviewBackdrop.class]);
+        if(darkTheme){
+            NSView *plain=[table viewAtColumn:0 row:0 makeIfNecessary:YES];
+            assert(CGColorEqualToColor(plain.subviews.firstObject.layer.backgroundColor,NSColor.blackColor.CGColor));
+            for(NSTextField *field in resized.subviews)if([field.identifier isEqual:@"body"]){
+                NSColor *ink=[field.attributedStringValue attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:nil];
+                assert([ink colorUsingColorSpace:NSColorSpace.sRGBColorSpace].redComponent<.6);
+            }
+        }else{
+            NSView *plain=[table viewAtColumn:0 row:0 makeIfNecessary:YES];
+            assert([plain.subviews.firstObject isKindOfClass:PreviewBackdrop.class]);
+        }
+        dragPreview(1,0,2);
+    }
+    win.appearance=originalAppearance;
+    puts("PASS: resized card follows the window appearance under opposite drawing contexts");
     dragPreview(1,168-NSHeight([table frameOfCellAtColumn:0 row:1]),1);
     printf("Drag: %d, cell: %.0f\n",rows[1].previewHeight,NSHeight([table frameOfCellAtColumn:0 row:1]));
     assert(rows[1].previewHeight==168 && rows[0].previewHeight==64 && win.visible && beforeDrag==pb.changeCount);
@@ -2116,8 +2617,8 @@ print(1)
     NSView *expandedRow=[table viewAtColumn:0 row:1 makeIfNecessary:YES];
     NSTextField *expandedText=nil;for(NSView *view in expandedRow.subviews)if([view.identifier isEqual:@"body"])expandedText=(NSTextField*)view;
     assert(expandedText.maximumNumberOfLines==0 && NSHeight(expandedText.frame)>100);
-    assert(!checkedWidth(319) && !checkedWidth(1201) && checkedWidth(parseLimit(@"６００"))==600);
-    for(int width:{320,600,1200,defaultPreviewWidth}){
+    assert(!checkedWidth(99) && !checkedWidth(1201) && checkedWidth(parseLimit(@"６００"))==600);
+    for(int width:{100,160,240,320,500,600,1200,defaultPreviewWidth}){
         CGFloat oldHeight=NSHeight(win.frame);
         [self applyPreviewWidth:width];
         [v layoutSubtreeIfNeeded];
@@ -2125,7 +2626,8 @@ print(1)
         NSRect cell=[table convertRect:[table frameOfCellAtColumn:0 row:1] toView:v];
         printf("Width %d: panel %.0f, row %.0f, height %.0f\n",width,NSWidth(win.frame),NSWidth(cell),NSHeight(cell));
         assert(NSWidth(win.frame)==expected && NSHeight(win.frame)==oldHeight);
-        assert(NSWidth(search.frame)==expected-172 && NSWidth(footer.frame)==expected-92);
+        assert(NSWidth(search.frame)==expected-(expected<300?12:172) && NSWidth(footer.frame)==expected-92);
+        assert(NSWidth(categoryButton.frame)>0 && NSMaxX(categoryButton.frame)<=NSMinX(batchButton.frame));
         assert(NSMinX(cell)==6 && NSMaxX(cell)>=expected-14 && NSMaxX(cell)<=expected-6);
         assert(NSHeight(cell)==168 && rows[0].previewHeight==64);
         for(NSView *item in v.subviews)assert(NSMaxX(item.frame)<=expected+0.5);

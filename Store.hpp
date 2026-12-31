@@ -80,6 +80,7 @@ struct Store final: HistoryRepository {
         Query q(db,"SELECT count(*) FROM clips WHERE pin=1");q.step();return sqlite3_column_int(q.s,0);
     }
     void trim(int limit) override{
+        if(limit==INT_MAX)return;
         // Legacy all-pinned histories retain every pin plus one rolling slot.
         int slots=std::max(1,limit-pinnedCount());
         Query q(db,"DELETE FROM clips WHERE rowid IN (SELECT rowid FROM clips WHERE pin=0 ORDER BY tm DESC,rowid DESC LIMIT -1 OFFSET ?)");

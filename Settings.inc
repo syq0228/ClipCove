@@ -1,5 +1,5 @@
 // Independent preferences window. Control identifiers are stable across languages.
--(void)options:(id)sender{
+-(void)preparePreferences{
     BOOL first=!settingsWindow;
     if(first){
         settingsWindow=[[NSWindow alloc] initWithContentRect:NSMakeRect(0,0,404,320)
@@ -11,6 +11,10 @@
     }
     [self drawPreferences];
     if(first)[settingsWindow center];
+}
+-(void)options:(id)sender{
+    if(guide){[self showPanel];return;}
+    [self preparePreferences];
     [NSApp activateIgnoringOtherApps:YES];
     [settingsWindow makeKeyAndOrderFront:nil];
 }
@@ -31,6 +35,9 @@
     CGFloat width=MAX(compact?404:490,6*pitch+12);
     CGFloat x=compact?136:round(width*.39);
     CGFloat controlWidth=compact?184:MIN(240,width-x-20);
+    NSFont *bodyFont=[NSFont systemFontOfSize:13];
+    CGFloat buttonWidth=MIN(width-40,compact?200:280);
+    CGFloat buttonLeft=round((width-buttonWidth)/2);
     if(NSWidth(settingsWindow.contentView.bounds)!=width){
         CGFloat center=NSMidX(settingsWindow.frame);
         [settingsWindow setContentSize:NSMakeSize(width,320)];
@@ -48,30 +55,38 @@
         NSColor *tint=i==settingsPage?NSColor.controlAccentColor:NSColor.secondaryLabelColor;
         NSImageView *image=[[NSImageView alloc]initWithFrame:NSMakeRect((pitch-4-20)/2,3,20,20)];
         image.image=[icon(icons[i]) imageWithSymbolConfiguration:[NSImageSymbolConfiguration configurationWithPointSize:17 weight:NSFontWeightRegular]];image.contentTintColor=tint;[b addSubview:image];
-        NSTextField *caption=label(L(names[i]),L(names[i]).length>12?11:12);caption.alignment=NSTextAlignmentCenter;caption.textColor=tint;caption.frame=NSMakeRect(0,26,pitch-4,18);[b addSubview:caption];
+        NSTextField *caption=label(L(names[i]),12);caption.alignment=NSTextAlignmentCenter;caption.textColor=tint;caption.frame=NSMakeRect(0,26,pitch-4,18);[b addSubview:caption];
         b.toolTip=L(names[i]);b.accessibilityLabel=L(names[i]);
         [container addSubview:b];
     }
     NSBox *divider=[NSBox new];divider.boxType=NSBoxSeparator;divider.frame=NSMakeRect(0,262,width,1);[container addSubview:divider];
     auto field=^(NSString *key,CGFloat y){
-        NSTextField *l=label(L(key),14);l.toolTip=l.stringValue;l.alignment=NSTextAlignmentRight;l.frame=NSMakeRect(6,y+3,x-14,22);[container addSubview:l];
+        NSTextField *l=label(L(key),13);l.toolTip=l.stringValue;l.alignment=NSTextAlignmentRight;l.frame=NSMakeRect(6,y+6,x-14,18);[container addSubview:l];
     };
     auto action=^(NSString *title,int tag,CGFloat y,BOOL check,BOOL state){
         NSButton *b=check?[NSButton checkboxWithTitle:title target:self action:@selector(preferenceChanged:)]:[NSButton buttonWithTitle:title target:self action:@selector(preferenceChanged:)];
-        b.tag=tag;b.state=state;b.frame=NSMakeRect(x,y,width-x-8,30);b.font=[NSFont systemFontOfSize:13];
-        if(!check){b.bordered=NO;b.wantsLayer=YES;b.layer.cornerRadius=5;b.layer.backgroundColor=[NSColor.labelColor colorWithAlphaComponent:.06].CGColor;}
+        b.tag=tag;b.state=state;b.frame=NSMakeRect(x,y,width-x-8,30);b.font=bodyFont;
+        if(!check){b.bordered=NO;b.alignment=NSTextAlignmentCenter;b.contentTintColor=NSColor.labelColor;b.wantsLayer=YES;b.layer.cornerRadius=5;b.layer.backgroundColor=[NSColor.labelColor colorWithAlphaComponent:.06].CGColor;}
         [container addSubview:b];return b;
+    };
+    auto centeredAction=^(NSString *title,int tag,CGFloat y){
+        action(title,tag,y,NO,NO).frame=NSMakeRect(buttonLeft,y,buttonWidth,30);
     };
     auto popup=^(NSString *key,NSArray *values,NSInteger idx,int tag,CGFloat y){
         field(key,y);NSPopUpButton *b=[[NSPopUpButton alloc]initWithFrame:NSMakeRect(x,y,controlWidth,30) pullsDown:NO];
-        b.bordered=YES;[b addItemsWithTitles:values];[b selectItemAtIndex:idx];b.tag=tag;b.target=self;b.action=@selector(preferenceChanged:);
-        [container addSubview:b];
+        b.bordered=YES;b.font=bodyFont;b.alignment=NSTextAlignmentCenter;[b addItemsWithTitles:values];[b selectItemAtIndex:idx];b.tag=tag;b.target=self;b.action=@selector(preferenceChanged:);
+        [container addSubview:b];return b;
     };
     auto slider=^(NSString *key,int tag,CGFloat y,int min,int max,int val){
         field(key,y);
-        NSSlider *b=[NSSlider sliderWithValue:val minValue:min maxValue:max target:self action:@selector(preferenceSlider:)];
-        b.tag=tag;b.frame=NSMakeRect(x+2,y,controlWidth-72,28);b.continuous=YES;b.accessibilityLabel=L(key);[container addSubview:b];
-        NSTextField *n=[[NSTextField alloc]initWithFrame:NSMakeRect(x+controlWidth-62,y,62,26)];n.integerValue=val;n.tag=tag+100;
+        CGFloat span=width-x-24;
+        NSSlider *b=[NSSlider sliderWithValue:MIN(val,max) minValue:min maxValue:max target:self action:@selector(preferenceSlider:)];
+        b.tag=tag;b.frame=NSMakeRect(x+2,y+1,span-104,28);b.continuous=YES;b.accessibilityLabel=L(key);[container addSubview:b];
+        NSTextField *n=[[NSTextField alloc]initWithFrame:NSMakeRect(x+span-90,y,90,30)];
+        n.cell=[[PreferenceNumberCell alloc]initTextCell:@""];n.bezeled=YES;n.editable=YES;n.selectable=YES;n.drawsBackground=YES;
+        n.font=[NSFont monospacedDigitSystemFontOfSize:13 weight:NSFontWeightRegular];n.integerValue=val;n.tag=tag+100;
+        n.toolTip=[NSString stringWithFormat:@"%d–%d pt",min,tag==71?maxPreviewWidth:maxCardHeight];
+        b.toolTip=[NSString stringWithFormat:@"%d–%d pt",min,max];
         [(NSTextFieldCell*)n.cell setSendsActionOnEndEditing:YES];n.alignment=NSTextAlignmentCenter;n.target=self;n.action=@selector(preferenceNumber:);n.accessibilityLabel=L(key);[container addSubview:n];
     };
     if(settingsPage==0){
@@ -82,31 +97,55 @@
         popup(@"theme",@[L(@"system"),L(@"dark"),L(@"light")],[prefs integerForKey:@"theme"],61,187);
         field(@"side",153);
         NSSegmentedControl *side=[NSSegmentedControl segmentedControlWithLabels:@[L(@"left"),L(@"right")] trackingMode:NSSegmentSwitchTrackingSelectOne target:self action:@selector(preferenceChanged:)];
-        side.segmentStyle=NSSegmentStyleTexturedRounded;side.frame=NSMakeRect(x,153,controlWidth,29);side.tag=62;side.selectedSegment=[prefs boolForKey:@"dockRight"];[container addSubview:side];
+        side.font=bodyFont;side.segmentStyle=NSSegmentStyleTexturedRounded;side.frame=NSMakeRect(x,153,controlWidth,29);side.tag=62;side.selectedSegment=[prefs boolForKey:@"dockRight"];[container addSubview:side];
         action(L(@"login"),3,121,YES,SMAppService.mainAppService.status==SMAppServiceStatusEnabled);
-        field(@"limit",87);action([NSString stringWithFormat:@"%d  …",savedLimit()],4,87,NO,NO).frame=NSMakeRect(x,87,118,30);
-        action(L(@"clear"),64,53,NO,NO).frame=NSMakeRect(x,53,controlWidth,30);
-        action(L(@"quit"),30,15,NO,NO).frame=NSMakeRect(x,15,controlWidth,30);
+        BOOL limited=![prefs boolForKey:@"historyLimitDisabled"];
+        NSMutableArray *limits=[@[@"50",@"100",@"200",@"500",@"1000",@"5000",@"10000"] mutableCopy];
+        NSString *current=@(savedLimit()).stringValue;
+        if(![limits containsObject:current])[limits addObject:current];
+        [limits addObject:dual(@"自定义…",@"Custom…")];
+        NSPopUpButton *limit=popup(@"limit",limits,[limits indexOfObject:current],69,89);
+        limit.frame=NSMakeRect(x+24,89,controlWidth-24,30);limit.enabled=limited;
+        limit.accessibilityLabel=L(@"limit");
+        NSButton *enable=action(@"",70,89,YES,limited);
+        enable.frame=NSMakeRect(x,89,22,30);enable.accessibilityLabel=L(@"limit");
+        enable.toolTip=dual(@"取消勾选后，不再按条数清理历史",@"Uncheck to keep history without a count limit");
+        centeredAction(L(@"clear"),64,51);
+        centeredAction(L(@"quit"),30,13);
     }else if(settingsPage==1){
-        popup(@"shortcut",@[@"⌥ V",@"⇧ ⌘ V",@"⌃ ⌥ V",@"⌥ ⌘ V"],[prefs integerForKey:@"key"],63,210);
-        NSTextField *keys=label([NSString stringWithFormat:@"%@  ·  %@",screenshotHot?dual(@"⌥1 截图",@"⌥1 Capture"):dual(@"⌥1 已占用",@"⌥1 In use"),stickerHot?dual(@"⌥2 贴图",@"⌥2 Pin"):dual(@"⌥2 已占用",@"⌥2 In use")],11);
-        keys.frame=NSMakeRect(x,193,controlWidth,16);keys.textColor=NSColor.secondaryLabelColor;[container addSubview:keys];
-        action(L(@"paste"),2,165,YES,[prefs boolForKey:@"paste"]);
-        action(L(@"permission"),7,136,NO,NO).frame=NSMakeRect(x,136,controlWidth,30);
-        action(L(paused?@"resume":@"pause"),1,76,NO,NO).frame=NSMakeRect(x,76,controlWidth,30);
+        popup(@"shortcut",@[@"⌥ V",@"⇧ ⌘ V",@"⌃ ⌥ V",@"⌥ ⌘ V"],[prefs integerForKey:@"key"],63,222);
+        BOOL enabled=![prefs boolForKey:@"stickerShortcutOff"];
+        NSString *title=dual(@"快捷贴图",@"Quick pin");
+        NSButton *toggle=action(title,74,187,YES,enabled);
+        toggle.frame=NSMakeRect(10,187,x-18,30);
+        [toggle sizeToFit];
+        toggle.frame=NSMakeRect(x-10-NSWidth(toggle.frame),187,NSWidth(toggle.frame),30);
+        NSPopUpButton *choice=[[NSPopUpButton alloc]initWithFrame:NSMakeRect(x,187,controlWidth,30) pullsDown:NO];
+        [choice addItemsWithTitles:stickerChoices()];[choice selectItemAtIndex:stickerChoice()];
+        choice.tag=75;choice.font=bodyFont;choice.accessibilityLabel=title;
+        choice.target=self;choice.action=@selector(preferenceChanged:);[container addSubview:choice];
+        if(enabled && !stickerHot && !testing){
+            choice.selectedItem.title=[choice.title stringByAppendingString:dual(@"（已占用）",@" (in use)")];
+        }
+        action(L(@"paste"),2,152,YES,[prefs boolForKey:@"paste"]);
+        centeredAction(L(@"permission"),7,114);
+        centeredAction(L(paused?@"resume":@"pause"),1,76);
         field(@"timed",38);
+        CGFloat timeWidth=(controlWidth-12)/3;
         int k=0;for(int n:{5,15,60}){
-            NSButton *b=action([NSString stringWithFormat:@"%d min",n],100+n,38,NO,NO);b.frame=NSMakeRect(x+(controlWidth+3)*k++/3,38,controlWidth/3-2,30);
+            NSButton *b=action([NSString stringWithFormat:@"%d min",n],100+n,38,NO,NO);b.frame=NSMakeRect(x+(timeWidth+6)*k++,38,timeWidth,30);
         }
     }else if(settingsPage==2){
-        slider(@"width",71,214,minPreviewWidth,maxPreviewWidth,previewWidth);
-        slider(@"height",72,176,100,480,cardLimit(NO));
-        slider(@"imageHeight",73,138,150,480,cardLimit(YES));
-        action(L(@"plain"),65,99,YES,[prefs boolForKey:@"plainView"]);
-        action(L(@"full"),5,61,NO,NO).frame=NSMakeRect(x,61,controlWidth,30);
-        action(L(@"reset"),66,23,NO,NO).frame=NSMakeRect(x,23,controlWidth,30);
+        slider(@"width",71,222,minPreviewWidth,widthSliderMax,previewWidth);
+        slider(@"height",72,187,minCardHeight,heightSliderMax,cardLimit(NO));
+        slider(@"imageHeight",73,152,minCardHeight,heightSliderMax,cardLimit(YES));
+        action(L(@"plain"),65,119,YES,[prefs boolForKey:@"plainView"]);
+        NSButton *glass=action(dual(@"毛玻璃背景",@"Frosted backgrounds"),76,89,YES,glassEnabled());
+        glass.toolTip=dual(@"关闭后，预览和贴图的浅色背景使用纯白色。",@"Turn off to use solid white for light preview and sticker backgrounds.");
+        centeredAction(L(@"full"),5,51);
+        centeredAction(L(@"reset"),66,13);
     }else if(settingsPage==3){
-        NSTextField *hint=label(L(@"ignoreHint"),14,YES);hint.frame=NSMakeRect(18,223,width-36,26);[container addSubview:hint];
+        NSTextField *hint=label(L(@"ignoreHint"),13,YES);hint.frame=NSMakeRect(18,223,width-36,26);[container addSubview:hint];
         NSArray *saved=[prefs stringArrayForKey:@"ignoredApps"] ?: @[];
         NSMutableOrderedSet *ids=[NSMutableOrderedSet orderedSetWithArray:saved];
         for(NSRunningApplication *app in NSWorkspace.sharedWorkspace.runningApplications)
@@ -126,11 +165,17 @@
         NSArray *labels=@[L(@"history"),L(@"image"),L(@"updates")];
         NSArray *paths=@[@"Application Support/ClipCove",@"Caches/app.clipcove.mac/Images",@"Caches/app.clipcove.mac/Updates"];
         for(int i=0;i<3;i++){
-            CGFloat y=208-76*i;
-            NSTextField *l=label(labels[i],14,YES);l.frame=NSMakeRect(18,y+3,width*.45,23);[container addSubview:l];
-            NSTextField *path=label([@"~/Library/" stringByAppendingString:paths[i]],12,NO);path.textColor=NSColor.secondaryLabelColor;
-            path.frame=NSMakeRect(18,y-20,width-36,22);[container addSubview:path];
-            NSButton *b=action(L(@"finder"),80+i,y,NO,NO);b.frame=NSMakeRect(width*.51,y,width*.49-18,30);b.image=icon(@"folder");b.imagePosition=NSImageLeading;
+            CGFloat y=210-80*i;
+            CGFloat rightWidth=MIN(width*.5,MAX(120,ceil([L(@"finder") sizeWithAttributes:@{NSFontAttributeName:bodyFont}].width)+28));
+            NSImageView *folder=[[NSImageView alloc]initWithFrame:NSMakeRect(20,y+6,18,18)];
+            folder.image=icon(@"folder");folder.contentTintColor=NSColor.secondaryLabelColor;[container addSubview:folder];
+            NSTextField *l=label(labels[i],13,YES);l.frame=NSMakeRect(44,y+6,width-rightWidth-74,18);[container addSubview:l];
+            NSTextField *path=label([@"~/Library/" stringByAppendingString:paths[i]],13,NO);path.textColor=NSColor.secondaryLabelColor;
+            path.frame=NSMakeRect(20,y-24,width-40,18);path.lineBreakMode=NSLineBreakByTruncatingMiddle;path.toolTip=path.stringValue;[container addSubview:path];
+            NSButton *b=action(L(@"finder"),80+i,y,NO,NO);b.frame=NSMakeRect(width-20-rightWidth,y,rightWidth,30);
+            if(i<2){
+                NSBox *line=[NSBox new];line.boxType=NSBoxSeparator;line.frame=NSMakeRect(20,y-38,width-40,1);[container addSubview:line];
+            }
         }
     }else{
         NSImageView *logo=tile(NSMakeRect(width/2-30,189,60,60));logo.image=NSApp.applicationIconImage;[container addSubview:logo];
@@ -152,11 +197,16 @@
 -(void)preferenceNumber:(NSTextField*)number{
     NSSlider *slider=(NSSlider*)[settingsWindow.contentView viewWithTag:number.tag-100];
     int n=parseLimit(number.stringValue);
-    if(n<slider.minValue||n>slider.maxValue){NSBeep();number.integerValue=slider.integerValue;return;}
-    slider.integerValue=n;[self preferenceSlider:slider];
+    if(n<slider.minValue||n>(slider.tag==71?maxPreviewWidth:maxCardHeight)){
+        NSBeep();number.integerValue=slider.tag==71?previewWidth:cardLimit(slider.tag==73);return;
+    }
+    [self applyPreviewValue:n slider:slider];
 }
 -(void)preferenceSlider:(NSSlider*)sender{
-    int n=(int)round(sender.doubleValue);
+    [self applyPreviewValue:(int)round(sender.doubleValue) slider:sender];
+}
+-(void)applyPreviewValue:(int)n slider:(NSSlider*)sender{
+    sender.integerValue=MIN(n,sender.maxValue);
     [(NSTextField*)[settingsWindow.contentView viewWithTag:sender.tag+100] setIntegerValue:n];
     if(sender.tag==71){[prefs setInteger:n forKey:@"previewWidth"];[self applyPreviewWidth:n];}
     else [prefs setInteger:n forKey:sender.tag==72?@"maxText":@"maxImage"];
@@ -164,6 +214,21 @@
 }
 -(void)preferenceChanged:(NSControl*)sender{
     NSInteger tag=sender.tag;
+    if(tag==74 || tag==75){
+        BOOL enable=tag==75 || sender.integerValue;
+        NSInteger choice=tag==75?[(NSPopUpButton*)sender indexOfSelectedItem]:stickerChoice();
+        if(tag==75 && [prefs boolForKey:@"stickerShortcutOff"]){
+            [prefs setInteger:choice forKey:@"stickerShortcut"];
+        }else if(!enable && (!stickerHot || UnregisterEventHotKey(stickerHot)==noErr)){
+            stickerHot=nullptr;[prefs setBool:YES forKey:@"stickerShortcutOff"];
+        }else if(enable && [self bindStickerShortcut:choice]){
+            [prefs setInteger:choice forKey:@"stickerShortcut"];[prefs removeObjectForKey:@"stickerShortcutOff"];
+        }else{
+            NSAlert *notice=[NSAlert new];notice.messageText=dual(@"快捷键不可用，请换一个组合。",@"Shortcut unavailable. Choose another combination.");
+            [notice runModal];
+        }
+        [self drawPreferences];return;
+    }
     if(tag==68){[self presentGuide:GuideMode::welcome automatic:NO];return;}
     if(tag>=80 && tag<=82){
         NSString *path=@[@"Application Support/ClipCove",@"Caches/app.clipcove.mac/Images",@"Caches/app.clipcove.mac/Updates"][tag-80];
@@ -173,7 +238,15 @@
         else [NSApp presentError:err];
         return;
     }
-    if(tag==60){
+    if(tag==69 || tag==70){
+        if(tag==70 && !sender.integerValue){
+            history->set_limit(INT_MAX);
+            [prefs setBool:YES forKey:@"historyLimitDisabled"];
+        }else{
+            int preset=tag==70?savedLimit():parseLimit([(NSPopUpButton*)sender titleOfSelectedItem]);
+            modal=YES;[self editLimitWithPreset:preset];modal=NO;
+        }
+    }else if(tag==60){
         NSInteger i=[(NSPopUpButton*)sender indexOfSelectedItem];
         NSString *code=i?locales[i-1]:@"";
         [prefs setObject:code forKey:@"uiLanguage"];setLanguage(code);
@@ -181,8 +254,9 @@
     }else if(tag==62)[prefs setBool:[(NSSegmentedControl*)sender selectedSegment]==1 forKey:@"dockRight"];
     else if(tag==64)[self clear:sender];
     else if(tag==65)[prefs setBool:sender.integerValue forKey:@"plainView"];
+    else if(tag==76)[prefs setBool:!sender.integerValue forKey:glassPreference];
     else if(tag==66){
-        for(NSString *key in @[@"previewWidth",@"maxText",@"maxImage",@"plainView"])[prefs removeObjectForKey:key];
+        for(NSString *key in @[@"previewWidth",@"maxText",@"maxImage",@"plainView",glassPreference])[prefs removeObjectForKey:key];
         [self applyPreviewWidth:defaultPreviewWidth];
     }else if(tag==67){[NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:releasesPage]];return;}
     else{
@@ -191,6 +265,7 @@
         if(tag==3)item.state=!sender.integerValue;
         modal=YES;[self setting:item];modal=NO;
     }
+    if(tag==76 || tag==66)[NSNotificationCenter.defaultCenter postNotificationName:glassChanged object:nil];
     if(tag==62)[self placePanelOn:win.screen ?: NSScreen.mainScreen height:NSHeight(win.frame)];
     [self refreshKeepingSelection:YES];[self drawPreferences];
     if(tag==41){

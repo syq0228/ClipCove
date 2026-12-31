@@ -136,9 +136,9 @@ static NSString *syntaxName(NSString *name){
         }];
     }];
 }
--(void)renderSticker:(NSString*)src kind:(NSString*)kind completion:(void (^)(NSImage*))completion{
+-(void)renderSticker:(NSString*)src kind:(NSString*)kind dark:(BOOL)dark completion:(void (^)(NSImage*))completion{
     TextRenderJob *job=[TextRenderJob new];job.generation=self.generation;
-    job.key=@[src,syntaxName(kind),@620,@480,@NO];job.completion=completion;
+    job.key=@[src,syntaxName(kind),@620,@480,@(dark)];job.completion=completion;
     [self.jobs insertObject:job atIndex:0];[self pump];
 }
 -(void)render:(NSString*)src kind:(NSString*)kind label:(NSTextField*)label dark:(BOOL)dark{
