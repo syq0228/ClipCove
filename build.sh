@@ -2,10 +2,20 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 arch="${ARCH:-$(uname -m)}"
-case "$arch" in
-  arm64|x86_64) ;;
-  *) echo "Unsupported architecture: $arch" >&2; exit 1 ;;
-esac
+mode="${1:-}"
+case "$mode" in ""|--test|--release) ;; *) echo "Usage: bash build.sh [--test|--release]" >&2; exit 2 ;; esac
+signing_identity="${CLIPCOVE_SIGNING_IDENTITY:--}"
+if [[ "$mode" == --release ]]; then
+  if [[ "$signing_identity" == "-" && "${CLIPCOVE_ALLOW_ADHOC_RELEASE:-0}" == 1 ]]; then
+    echo "Warning: ad hoc release is not notarized; updates may require reauthorization." >&2
+  elif [[ "$signing_identity" != 'Developer ID Application:'* ]]; then
+    echo "Set CLIPCOVE_SIGNING_IDENTITY to a Developer ID or explicitly set CLIPCOVE_ALLOW_ADHOC_RELEASE=1." >&2
+    exit 2
+  elif ! security find-identity -v -p codesigning | grep -F -- "\"$signing_identity\"" >/dev/null; then
+    echo "Developer ID signing identity not found in the keychain." >&2
+    exit 2
+  fi
+fi
 mkdir -p build
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -31,11 +41,15 @@ if [[ -z "${SDKROOT:-}" && "$(xcode-select -p)" == /Library/Developer/CommandLin
   export SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk
 fi
 xcrun clang++ -arch "$arch" -mmacosx-version-min=14.0 -std=c++20 -O2 -fobjc-arc -Isrc main.mm src/core/*.cpp \
-  -framework Cocoa -framework WebKit -framework ImageIO -framework QuickLookThumbnailing -framework Carbon \
+  -framework Cocoa -framework Quartz -framework WebKit -framework ImageIO -framework QuickLookThumbnailing -framework Carbon \
   -framework ServiceManagement -lsqlite3 -o "$d/MacOS/ClipCove"
-codesign --force --sign - "$app"
+if [[ "$mode" == --release && "$signing_identity" != "-" ]]; then
+  codesign --force --timestamp --options runtime --sign "$signing_identity" "$app"
+else
+  codesign --force --sign "$signing_identity" "$app"
+fi
 codesign --verify --strict "$app"
-if [[ "${1:-}" == --test ]]; then
+if [[ "$mode" == --test ]]; then
   (cd "$tmp" && "$app/Contents/MacOS/ClipCove" --self-test)
 fi
 ln -s /Applications "$stage/Applications"

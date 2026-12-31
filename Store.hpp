@@ -45,6 +45,8 @@ struct Store final: HistoryRepository {
         Query(db,"CREATE TRIGGER IF NOT EXISTS stamp_cleanup AFTER DELETE ON clips BEGIN DELETE FROM source_stamps WHERE k=OLD.k; END").step();
         Query(db,"CREATE TABLE IF NOT EXISTS preview_modes(k TEXT PRIMARY KEY, mode TEXT)").step();
         Query(db,"CREATE TRIGGER IF NOT EXISTS preview_cleanup AFTER DELETE ON clips BEGIN DELETE FROM preview_modes WHERE k=OLD.k; END").step();
+        Query(db,"CREATE TABLE IF NOT EXISTS clip_apps(k TEXT PRIMARY KEY, app TEXT NOT NULL)").step();
+        Query(db,"CREATE TRIGGER IF NOT EXISTS clip_apps_cleanup AFTER DELETE ON clips BEGIN DELETE FROM clip_apps WHERE k=OLD.k; END").step();
         // Namespace legacy image keys atomically, including dependent metadata.
         Query(db,"BEGIN IMMEDIATE").step();
         try{
@@ -64,6 +66,15 @@ struct Store final: HistoryRepository {
         if(!mode.length){Query q(db,"DELETE FROM preview_modes WHERE k=?");q.bind(1,key);q.step();return;}
         Query q(db,"INSERT OR REPLACE INTO preview_modes SELECT k,? FROM clips WHERE k=?");
         q.bind(1,mode.UTF8String);q.bind(2,key);q.step();
+    }
+    NSString *sourceApp(const std::string &key) const{
+        Query q(db,"SELECT app FROM clip_apps WHERE k=?");q.bind(1,key);
+        return q.step()?[NSString stringWithUTF8String:q.text(0).c_str()]:nil;
+    }
+    void setSourceApp(const std::string &key,NSString *app){
+        if(!app.length)return;
+        Query q(db,"INSERT OR REPLACE INTO clip_apps SELECT k,? FROM clips WHERE k=?");
+        q.bind(1,app.UTF8String);q.bind(2,key);q.step();
     }
     int pinnedCount() const override{
         Query q(db,"SELECT count(*) FROM clips WHERE pin=1");q.step();return sqlite3_column_int(q.s,0);

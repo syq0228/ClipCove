@@ -64,6 +64,7 @@ static NSString *syntaxName(NSString *name){
 @property(nonatomic,weak) NSTextField *label;
 @property(nonatomic,weak) NSImageView *target;
 @property(nonatomic,copy) NSArray *key;
+@property(nonatomic,copy) void (^completion)(NSImage*);
 @end
 @implementation TextRenderJob
 @end
@@ -104,23 +105,41 @@ static NSString *syntaxName(NSString *name){
         [self.images setObject:img forKey:job.key cost:img.size.width*img.size.height*16];
         job.target.image=img;job.label.hidden=YES;
     }
+    if(job.completion && job.generation==self.generation)job.completion(img);
     self.busy=NO;[self pump];
 }
 -(void)pump{
     if(!self.ready || self.busy)return;
-    while(self.jobs.count && !self.jobs.firstObject.target)[self.jobs removeObjectAtIndex:0];
+    while(self.jobs.count && !self.jobs.firstObject.target && !self.jobs.firstObject.completion)[self.jobs removeObjectAtIndex:0];
     if(!self.jobs.count)return;
     TextRenderJob *job=self.jobs.firstObject;[self.jobs removeObjectAtIndex:0];self.busy=YES;
     NSArray *k=job.key;
     NSDictionary *args=@{@"src":k[0],@"kind":k[1],@"w":k[2],@"h":k[3],@"dark":k[4]};
-    [self.web callAsyncJavaScript:@"return await render(src,kind,w,h,dark)" arguments:args inFrame:nil inContentWorld:WKContentWorld.pageWorld completionHandler:^(id ok,NSError *err){
-        if(err || ![ok boolValue] || !job.target){[self finish:job image:nil];return;}
+    NSString *script=job.completion?
+        @"if(!await render(src,kind,w,h,dark))return false;"
+         "const r=document.createRange();r.selectNodeContents(document.querySelector('main'));"
+         "const b=r.getBoundingClientRect();return [Math.ceil(b.right)+4,Math.ceil(b.bottom)+4]":
+        @"return await render(src,kind,w,h,dark)";
+    [self.web callAsyncJavaScript:script arguments:args inFrame:nil inContentWorld:WKContentWorld.pageWorld completionHandler:^(id ok,NSError *err){
+        NSRect rect=NSMakeRect(0,0,[k[2] doubleValue],[k[3] doubleValue]);
+        if(job.completion){
+            if(err || ![ok isKindOfClass:NSArray.class] || [ok count]!=2 || [ok[1] doubleValue]>NSHeight(rect)+4){
+                [self finish:job image:nil];return;
+            }
+            rect.size.width=MIN(NSWidth(rect),MAX(64,[ok[0] doubleValue]));
+            rect.size.height=MIN(NSHeight(rect),MAX(20,[ok[1] doubleValue]));
+        }else if(err || ![ok boolValue] || !job.target){[self finish:job image:nil];return;}
         WKSnapshotConfiguration *cfg=[WKSnapshotConfiguration new];
-        cfg.rect=NSMakeRect(0,0,[k[2] doubleValue],[k[3] doubleValue]);
+        cfg.rect=rect;
         [self.web takeSnapshotWithConfiguration:cfg completionHandler:^(NSImage *img,NSError *error){
             [self finish:job image:img];
         }];
     }];
+}
+-(void)renderSticker:(NSString*)src kind:(NSString*)kind completion:(void (^)(NSImage*))completion{
+    TextRenderJob *job=[TextRenderJob new];job.generation=self.generation;
+    job.key=@[src,syntaxName(kind),@620,@480,@NO];job.completion=completion;
+    [self.jobs insertObject:job atIndex:0];[self pump];
 }
 -(void)render:(NSString*)src kind:(NSString*)kind label:(NSTextField*)label dark:(BOOL)dark{
     NSImageView *target=[[NSImageView alloc]initWithFrame:label.frame];
@@ -132,7 +151,7 @@ static NSString *syntaxName(NSString *name){
     NSImage *img=[self.images objectForKey:key];
     if(img){target.image=img;label.hidden=YES;return;}
     TextRenderJob *job=[TextRenderJob new];job.generation=self.generation;job.label=label;job.target=target;job.key=key;
-    if(self.jobs.count>=64)[self.jobs removeObjectAtIndex:0];
+    if(self.jobs.count>=64)return;
     [self.jobs addObject:job];[self pump];
 }
 @end

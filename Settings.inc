@@ -30,7 +30,7 @@
     BOOL compact=[language hasPrefix:@"zh"];
     CGFloat width=MAX(compact?404:490,6*pitch+12);
     CGFloat x=compact?136:round(width*.39);
-    CGFloat controlWidth=compact?224:MIN(282,width-x-20);
+    CGFloat controlWidth=compact?184:MIN(240,width-x-20);
     if(NSWidth(settingsWindow.contentView.bounds)!=width){
         CGFloat center=NSMidX(settingsWindow.frame);
         [settingsWindow setContentSize:NSMakeSize(width,320)];
@@ -41,14 +41,15 @@
     NSView *container=[[NSView alloc]initWithFrame:NSMakeRect(0,0,width,320)];
     settingsWindow.contentView=container;
     for(int i=0;i<6;i++){
-        NSButton *b=[NSButton buttonWithTitle:L(names[i]) image:[icon(icons[i]) imageWithSymbolConfiguration:[NSImageSymbolConfiguration configurationWithPointSize:17 weight:NSFontWeightRegular]] target:self action:@selector(selectPage:)];
-        b.bordered=NO;b.imagePosition=NSImageAbove;b.font=[NSFont systemFontOfSize:b.title.length>12?11:12];
-        b.tag=i;b.frame=NSMakeRect((width-6*pitch)/2+pitch*i+2,267,pitch-4,48);
-        b.contentTintColor=i==settingsPage?NSColor.controlAccentColor:NSColor.secondaryLabelColor;
-        if(i==settingsPage){
-            b.wantsLayer=YES;b.layer.cornerRadius=9;
-            b.layer.backgroundColor=[NSColor.controlAccentColor colorWithAlphaComponent:0.1].CGColor;
-        }
+        NSButton *b=[NSButton buttonWithTitle:@"" target:self action:@selector(selectPage:)];
+        b.bordered=NO;b.tag=i;b.frame=NSMakeRect((width-6*pitch)/2+pitch*i+2,267,pitch-4,48);
+        b.wantsLayer=YES;b.layer.cornerRadius=7;
+        if(i==settingsPage)b.layer.backgroundColor=[NSColor.controlAccentColor colorWithAlphaComponent:.10].CGColor;
+        NSColor *tint=i==settingsPage?NSColor.controlAccentColor:NSColor.secondaryLabelColor;
+        NSImageView *image=[[NSImageView alloc]initWithFrame:NSMakeRect((pitch-4-20)/2,3,20,20)];
+        image.image=[icon(icons[i]) imageWithSymbolConfiguration:[NSImageSymbolConfiguration configurationWithPointSize:17 weight:NSFontWeightRegular]];image.contentTintColor=tint;[b addSubview:image];
+        NSTextField *caption=label(L(names[i]),L(names[i]).length>12?11:12);caption.alignment=NSTextAlignmentCenter;caption.textColor=tint;caption.frame=NSMakeRect(0,26,pitch-4,18);[b addSubview:caption];
+        b.toolTip=L(names[i]);b.accessibilityLabel=L(names[i]);
         [container addSubview:b];
     }
     NSBox *divider=[NSBox new];divider.boxType=NSBoxSeparator;divider.frame=NSMakeRect(0,262,width,1);[container addSubview:divider];
@@ -58,11 +59,12 @@
     auto action=^(NSString *title,int tag,CGFloat y,BOOL check,BOOL state){
         NSButton *b=check?[NSButton checkboxWithTitle:title target:self action:@selector(preferenceChanged:)]:[NSButton buttonWithTitle:title target:self action:@selector(preferenceChanged:)];
         b.tag=tag;b.state=state;b.frame=NSMakeRect(x,y,width-x-8,30);b.font=[NSFont systemFontOfSize:13];
+        if(!check){b.bordered=NO;b.wantsLayer=YES;b.layer.cornerRadius=5;b.layer.backgroundColor=[NSColor.labelColor colorWithAlphaComponent:.06].CGColor;}
         [container addSubview:b];return b;
     };
     auto popup=^(NSString *key,NSArray *values,NSInteger idx,int tag,CGFloat y){
         field(key,y);NSPopUpButton *b=[[NSPopUpButton alloc]initWithFrame:NSMakeRect(x,y,controlWidth,30) pullsDown:NO];
-        [b addItemsWithTitles:values];[b selectItemAtIndex:idx];b.tag=tag;b.target=self;b.action=@selector(preferenceChanged:);
+        b.bordered=YES;[b addItemsWithTitles:values];[b selectItemAtIndex:idx];b.tag=tag;b.target=self;b.action=@selector(preferenceChanged:);
         [container addSubview:b];
     };
     auto slider=^(NSString *key,int tag,CGFloat y,int min,int max,int val){
@@ -80,14 +82,16 @@
         popup(@"theme",@[L(@"system"),L(@"dark"),L(@"light")],[prefs integerForKey:@"theme"],61,187);
         field(@"side",153);
         NSSegmentedControl *side=[NSSegmentedControl segmentedControlWithLabels:@[L(@"left"),L(@"right")] trackingMode:NSSegmentSwitchTrackingSelectOne target:self action:@selector(preferenceChanged:)];
-        side.frame=NSMakeRect(x,153,controlWidth,29);side.tag=62;side.selectedSegment=[prefs boolForKey:@"dockRight"];[container addSubview:side];
+        side.segmentStyle=NSSegmentStyleTexturedRounded;side.frame=NSMakeRect(x,153,controlWidth,29);side.tag=62;side.selectedSegment=[prefs boolForKey:@"dockRight"];[container addSubview:side];
         action(L(@"login"),3,121,YES,SMAppService.mainAppService.status==SMAppServiceStatusEnabled);
         field(@"limit",87);action([NSString stringWithFormat:@"%d  …",savedLimit()],4,87,NO,NO).frame=NSMakeRect(x,87,118,30);
         action(L(@"clear"),64,53,NO,NO).frame=NSMakeRect(x,53,controlWidth,30);
         action(L(@"quit"),30,15,NO,NO).frame=NSMakeRect(x,15,controlWidth,30);
     }else if(settingsPage==1){
         popup(@"shortcut",@[@"⌥ V",@"⇧ ⌘ V",@"⌃ ⌥ V",@"⌥ ⌘ V"],[prefs integerForKey:@"key"],63,210);
-        action(L(@"paste"),2,173,YES,[prefs boolForKey:@"paste"]);
+        NSTextField *keys=label([NSString stringWithFormat:@"%@  ·  %@",screenshotHot?dual(@"⌥1 截图",@"⌥1 Capture"):dual(@"⌥1 已占用",@"⌥1 In use"),stickerHot?dual(@"⌥2 贴图",@"⌥2 Pin"):dual(@"⌥2 已占用",@"⌥2 In use")],11);
+        keys.frame=NSMakeRect(x,193,controlWidth,16);keys.textColor=NSColor.secondaryLabelColor;[container addSubview:keys];
+        action(L(@"paste"),2,165,YES,[prefs boolForKey:@"paste"]);
         action(L(@"permission"),7,136,NO,NO).frame=NSMakeRect(x,136,controlWidth,30);
         action(L(paused?@"resume":@"pause"),1,76,NO,NO).frame=NSMakeRect(x,76,controlWidth,30);
         field(@"timed",38);
@@ -138,7 +142,8 @@
         automatic.frame=NSMakeRect(round((width-aw)/2),115,aw,30);
         NSButton *check=action(updater.phase ?: L(@"check"),41,72,NO,NO);
         check.frame=NSMakeRect(width/2-130,72,260,30);check.enabled=!updater.installing;
-        action(@"GitHub · Releases",67,34,NO,NO).frame=NSMakeRect(width/2-130,34,260,30);
+        action(@"GitHub · Releases",67,34,NO,NO).frame=NSMakeRect(width/2-130,34,142,30);
+        action(dual(@"功能导览",@"Take a tour"),68,34,NO,NO).frame=NSMakeRect(width/2+20,34,110,30);
     }
 }
 -(void)ignoredChanged:(NSButton*)sender{
@@ -159,6 +164,7 @@
 }
 -(void)preferenceChanged:(NSControl*)sender{
     NSInteger tag=sender.tag;
+    if(tag==68){[self presentGuide:GuideMode::welcome automatic:NO];return;}
     if(tag>=80 && tag<=82){
         NSString *path=@[@"Application Support/ClipCove",@"Caches/app.clipcove.mac/Images",@"Caches/app.clipcove.mac/Updates"][tag-80];
         NSURL *url=[NSURL fileURLWithPath:[[NSHomeDirectory() stringByAppendingPathComponent:@"Library"] stringByAppendingPathComponent:path] isDirectory:YES];
